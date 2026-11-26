@@ -127,7 +127,7 @@ export const GuideSidebar = ({
                       variant="outline"
                       className="border-transparent bg-brand-bright-blue/15 font-mono tracking-[0.06em] text-brand-dark-navy uppercase dark:text-brand-bright-blue"
                     >
-                      Todo
+                      Request
                     </Badge>
                   </Link>
                 </li>

@@ -123,7 +123,7 @@ export const TitleMatches = ({ title, canClaim }: PropTypes) => {
             key={request.id}
             className="flex flex-wrap items-center gap-x-2 gap-y-1"
           >
-            <span className="mono-micro">Guide someone asked for</span>
+            <span className="mono-micro">Guide request</span>
             <span className="font-medium text-foreground">{request.title}</span>
             {request.objective_title && (
               <span>for {request.objective_title}</span>

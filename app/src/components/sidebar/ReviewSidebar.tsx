@@ -520,7 +520,7 @@ export const ReviewSidebar = ({
           {!isEdit && revisionData.claimed_todos.length > 0 && (
             <CollapsibleSection
               defaultOpen={true}
-              title={<p className="ml-auto">Claimed Todos</p>}
+              title={<p className="ml-auto">Claimed Guide Requests</p>}
             >
               <div className="space-y-3">
                 <ul className="space-y-3">
@@ -603,7 +603,7 @@ export const ReviewSidebar = ({
                         variant="outline"
                         className="border-transparent bg-brand-bright-blue/15 font-mono tracking-[0.06em] text-brand-dark-navy uppercase dark:text-brand-bright-blue"
                       >
-                        Todo
+                        Request
                       </Badge>
                     }
                   />
