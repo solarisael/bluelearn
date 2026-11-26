@@ -12,6 +12,7 @@ import {
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
+  createRoute,
   createRouter,
 } from "@tanstack/react-router";
 import { Toaster, toast } from "sonner";
@@ -21,7 +22,7 @@ import { Route as ContributeRoute } from "@/routes/contribute";
 import { Route as LoginRoute } from "@/routes/login";
 import { Route as RegisterRoute } from "@/routes/register";
 import { Route as VerifyEmailRoute } from "@/routes/verify-email";
-import { signIn } from "@/lib/auth";
+import { signIn, signOut } from "@/lib/auth";
 import { AuthProvider } from "@/lib/authContext";
 import {
   createLocalDraftId,
@@ -101,7 +102,7 @@ type ApiRequest = {
 };
 
 const apiRequests: Array<ApiRequest> = [];
-const signUpLinks: Array<string | null> = [];
+const emailLinks = new Map<string, string | null>();
 
 const writer = {
   id: "door-writer",
@@ -109,15 +110,29 @@ const writer = {
   email: "door-writer@example.test",
 };
 
+const unconfirmedEmail = "door-unconfirmed@example.test";
+
 // Stands in for Supabase Auth and the API on the wire. Like the API's
 // requireUser, every API route answers 401 to a request without a session.
 const fakeServers = (input: RequestInfo | URL, init: RequestInit = {}) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
 
   if (url.host === "auth.test") {
-    if (url.pathname === "/auth/v1/signup") {
-      signUpLinks.push(url.searchParams.get("redirect_to"));
+    if (
+      url.pathname === "/auth/v1/signup" ||
+      url.pathname === "/auth/v1/resend"
+    ) {
+      emailLinks.set(url.pathname, url.searchParams.get("redirect_to"));
       return Promise.resolve(Response.json(writer));
+    }
+
+    if (String(init.body).includes(unconfirmedEmail)) {
+      return Promise.resolve(
+        Response.json(
+          { error_code: "email_not_confirmed", msg: "Email not confirmed" },
+          { status: 400 }
+        )
+      );
     }
 
     return Promise.resolve(
@@ -175,6 +190,11 @@ const rootRoute = createRootRoute({
 });
 
 const routeTree = rootRoute.addChildren([
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/",
+    component: () => <h1>Home</h1>,
+  }),
   ContributeRoute.update({
     id: "/contribute",
     path: "/contribute",
@@ -216,9 +236,9 @@ const openSite = (path: string) => {
 
 const signInFirst = () => signIn(writer.email, "password123");
 
-const signInOnThePage = () => {
+const signInOnThePage = (as = writer.email) => {
   const email = screen.getByPlaceholderText("me@example.com");
-  fireEvent.change(email, { target: { value: writer.email } });
+  fireEvent.change(email, { target: { value: as } });
   fireEvent.change(document.getElementById("password") as HTMLElement, {
     target: { value: "password123" },
   });
@@ -269,7 +289,7 @@ const writtenGuide = (): GuideContribution => ({
 beforeEach(() => {
   localStorage.clear();
   apiRequests.length = 0;
-  signUpLinks.length = 0;
+  emailLinks.clear();
   vi.stubGlobal("fetch", fakeServers);
   // The router resets the scroll on each page; jsdom has no scrolling.
   vi.stubGlobal("scrollTo", () => {});
@@ -321,6 +341,7 @@ describe("Contribute with no session", () => {
     "/contribute?kind=objective",
     "/contribute?contributionType=guide-request",
     "/contribute?draft=door-revision",
+    "/contribute?draft=door-revision&contributionType=guide",
   ])("still asks for a session first on %s", async (path) => {
     const router = openSite(path);
 
@@ -569,7 +590,7 @@ describe("The way to sign up", () => {
       redirect: "/contribute?step=preview-guide",
     });
 
-    const link = new URL(signUpLinks[0] ?? "");
+    const link = new URL(emailLinks.get("/auth/v1/signup") ?? "");
     expect(link.pathname).toBe("/login");
     expect(link.searchParams.get("redirect")).toBe(
       "/contribute?step=preview-guide"
@@ -577,5 +598,94 @@ describe("The way to sign up", () => {
     expect(
       screen.getByRole("link", { name: "Sign in" }).getAttribute("href")
     ).toBe("/login?redirect=%2Fcontribute%3Fstep%3Dpreview-guide");
+  });
+
+  it.each([
+    ["%2Fcontribute%3Fstep%3Dpreview-guide", "/contribute?step=preview-guide"],
+    ["%2F%2Fevil.example", null],
+  ])(
+    "puts redirect=%s on the link the resend button sends",
+    async (redirect, back) => {
+      openSite(
+        `/verify-email?email=door-new%40example.test&redirect=${redirect}`
+      );
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Resend email" })
+      );
+
+      await waitFor(() => expect(emailLinks.has("/auth/v1/resend")).toBe(true));
+      const link = new URL(emailLinks.get("/auth/v1/resend") ?? "");
+      expect(link.pathname).toBe("/login");
+      expect(link.searchParams.get("redirect")).toBe(back);
+    }
+  );
+
+  it.each([
+    ["%2Fcontribute%3Fstep%3Dpreview-guide", "/contribute?step=preview-guide"],
+    ["%2F%2Fevil.example", undefined],
+  ])(
+    "keeps redirect=%s when a sign-in still needs the email verified",
+    async (redirect, back) => {
+      const router = openSite(`/login?redirect=${redirect}`);
+      await screen.findByPlaceholderText("me@example.com");
+
+      signInOnThePage(unconfirmedEmail);
+
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe("/verify-email")
+      );
+      expect(router.state.location.search).toEqual({
+        email: unconfirmedEmail,
+        sent: false,
+        redirect: back,
+      });
+    }
+  );
+});
+
+describe("A signed-in person on the way to sign up", () => {
+  it.each([
+    "/register?redirect=%2Fcontribute%3Fstep%3Dpreview-guide",
+    "/verify-email?redirect=%2Fcontribute%3Fstep%3Dpreview-guide",
+  ])("goes on to the return address from %s", async (path) => {
+    await signInFirst();
+    const router = openSite(path);
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/contribute")
+    );
+    expect(router.state.location.search).toEqual({ step: "preview-guide" });
+  });
+
+  it.each([
+    "/register?redirect=%2F%2Fevil.example",
+    "/verify-email?redirect=%2F%2Fevil.example",
+  ])("goes home when %s points off this site", async (path) => {
+    await signInFirst();
+    const router = openSite(path);
+
+    expect(await screen.findByRole("heading", { name: "Home" })).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.search).toEqual({});
+  });
+});
+
+describe("Signing out", () => {
+  it("empties the drafts kept in this browser, which signing in kept", async () => {
+    setStoredDraft({
+      localDraftId: createLocalDraftId(),
+      type: "guide",
+      data: writtenGuide(),
+      revisionId: null,
+      step: "preview-guide",
+      updatedAt: Date.now(),
+    });
+
+    await signInFirst();
+    expect(getStoredDraftsByType("guide")).toHaveLength(1);
+
+    await signOut();
+    expect(getStoredDraftsByType("guide")).toEqual([]);
   });
 });

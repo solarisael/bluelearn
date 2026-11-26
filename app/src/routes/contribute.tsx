@@ -191,7 +191,7 @@ function ContributePage() {
 
   // The way back from signing in leaves out the request seed: it would start a
   // fresh guide over the one she wrote, which this browser already keeps.
-  const signIn = () => {
+  const handleSignIn = () => {
     const { pathname, searchStr } = router.state.location;
     const back = new URLSearchParams(searchStr);
     back.delete("todoTitle");
@@ -200,7 +200,7 @@ function ContributePage() {
 
     navigate({
       to: "/login",
-      search: { redirect: `${pathname}${query && `?${query}`}` },
+      search: { redirect: query ? `${pathname}?${query}` : pathname },
     });
   };
 
@@ -226,7 +226,7 @@ function ContributePage() {
             todoSummary={draft ? undefined : todoSummary}
             todoIds={todoIds}
             slug={slug}
-            onSignIn={session ? undefined : signIn}
+            onSignIn={session ? undefined : handleSignIn}
           />
         </div>
         {draft && <RejectionFeedback draftId={draft} />}

@@ -87,6 +87,8 @@ describe.each([
     "javascript:alert(1)",
     "JavaScript:alert(document.cookie)",
     "/\t/evil.example",
+    "/\n/evil.example",
+    "/\r/evil.example",
     42,
   ])("ignores %j as a return address", (redirect) => {
     expect(returnAddressOn(route, redirect)).toBeUndefined();
