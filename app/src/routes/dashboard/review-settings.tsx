@@ -36,7 +36,9 @@ function RouteComponent() {
   const router = useRouter();
 
   const savedSize = (caseType: ReviewSettingCaseType) =>
-    String(settings.find((row) => row.case_type === caseType)?.seat_count ?? "");
+    String(
+      settings.find((row) => row.case_type === caseType)?.seat_count ?? ""
+    );
 
   const [sizes, setSizes] = useState(() =>
     Object.fromEntries(
