@@ -20,17 +20,20 @@ const { updateReviewSetting, auth } = vi.hoisted(() => ({
   auth: { roles: [] as Array<string> },
 }));
 
-// Keep loader data stable across renders, as the router does.
+const stored: Record<string, number> = {};
+
+// Keep loader data stable across renders, as the router does. The two sizes
+// differ, so a field showing or saving the other row's size is caught.
 const settings = [
   {
     case_type: "guide_publish",
-    seat_count: 1,
+    seat_count: 3,
     updated_at: "2026-11-26T00:00:00Z",
     updated_by: null,
   },
   {
     case_type: "guide_edit",
-    seat_count: 1,
+    seat_count: 5,
     updated_at: "2026-11-26T00:00:00Z",
     updated_by: null,
   },
@@ -63,22 +66,45 @@ const setSize = (label: string, value: string) =>
 describe("review settings page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    for (const row of settings) stored[row.case_type] = row.seat_count;
+    updateReviewSetting.mockImplementation(
+      (caseType: string, seatCount: number) => {
+        stored[caseType] = seatCount;
+        return Promise.resolve();
+      }
+    );
   });
 
   afterEach(() => {
     cleanup();
   });
 
-  it("shows the current sizes", () => {
+  it("shows each field its own row's size", () => {
     render(<ReviewSettingsPage />);
 
     expect(screen.getByLabelText<HTMLInputElement>("New guide").value).toBe(
-      "1"
+      "3"
     );
     expect(screen.getByLabelText<HTMLInputElement>("Guide edit").value).toBe(
-      "1"
+      "5"
     );
   });
+
+  it.each([
+    ["New guide", { guide_publish: 7, guide_edit: 5 }],
+    ["Guide edit", { guide_publish: 3, guide_edit: 7 }],
+  ])(
+    "saves %s to its own row and leaves the other",
+    async (label, expected) => {
+      render(<ReviewSettingsPage />);
+
+      setSize(label, "7");
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await screen.findByRole("status");
+      expect(stored).toEqual(expected);
+    }
+  );
 
   it("shows the API's refusal under the field it refused", async () => {
     updateReviewSetting.mockRejectedValueOnce(
@@ -102,7 +128,6 @@ describe("review settings page", () => {
   });
 
   it("confirms an accepted size and shows no refusal", async () => {
-    updateReviewSetting.mockResolvedValueOnce(undefined);
     render(<ReviewSettingsPage />);
 
     setSize("Guide edit", "3");
@@ -131,6 +156,7 @@ describe("review settings tab", () => {
 
   it.each([
     ["an admin", ["admin"], 2],
+    ["a lead verifier", ["lead-verifier"], 0],
     ["a verifier", ["verifier"], 0],
     ["a member with no role", [], 0],
   ])(

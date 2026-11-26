@@ -91,17 +91,17 @@ export async function setPanelSize(
     .throwOnError();
 }
 
-// A pending guide_publish case linked to a fresh submitted revision, with no
-// panel yet.
+// A pending case linked to a fresh submitted revision, with no panel yet.
 export async function seedPendingReviewCase(
   authorId: string,
-  title = "Topology"
+  title = "Topology",
+  caseType: Insert<"review_cases">["case_type"] = "guide_publish"
 ) {
   const base = await createGuideBase();
   const guide = await createGuide(base.id);
   const revision = await createGuideRevision(guide.id, { title });
   const reviewCase = await createReviewCase(authorId, {
-    case_type: "guide_publish",
+    case_type: caseType,
     status: "pending",
   });
   await createGuideReviewCase(reviewCase.id, revision.id);

@@ -544,27 +544,9 @@ async function castApprove(token: string, caseId: string) {
 }
 
 describe("assemblePendingPanels", () => {
-  afterEach(() => setPanelSize("guide_publish", 1));
-
-  it("seats an odd panel and moves the case to in_review", async () => {
-    const author = await makeUser();
-    await createVerifier();
-    await createVerifier();
-    await createVerifier();
-    const { reviewCase } = await seedPendingReviewCase(author.userId);
-
-    await assemblePendingPanels(admin);
-
-    const panels = await panelsFor(reviewCase.id);
-    expect(panels).toHaveLength(1);
-    expect(panels[0].target_seat_count % 2).toBe(1);
-    expect(await caseStatus(reviewCase.id)).toBe("in_review");
-
-    const { data: seats } = await admin
-      .from("panel_members")
-      .select("id")
-      .eq("panel_id", panels[0].id);
-    expect(seats).toHaveLength(panels[0].target_seat_count);
+  afterEach(async () => {
+    await setPanelSize("guide_publish", 1);
+    await setPanelSize("guide_edit", 1);
   });
 
   it("leaves the case pending when no verifier is eligible", async () => {
@@ -603,12 +585,20 @@ describe("assemblePendingPanels", () => {
     }
   );
 
-  it("excludes the case author from their own panel", async () => {
+  // With one seat, a panel that seated its author would let them approve their
+  // own guide alone. The author is the only active verifier here, so a broken
+  // exclusion seats them every time instead of by chance.
+  it("never seats the case author, even as the only eligible verifier", async () => {
+    await suspendAllVerifiers();
     const author = await createVerifier();
-    await createVerifier();
-    await createVerifier();
     const { reviewCase } = await seedPendingReviewCase(author.userId);
 
+    await assemblePendingPanels(admin);
+
+    expect(await panelsFor(reviewCase.id)).toHaveLength(0);
+    expect(await caseStatus(reviewCase.id)).toBe("pending");
+
+    const other = await createVerifier();
     await assemblePendingPanels(admin);
 
     const panels = await panelsFor(reviewCase.id);
@@ -616,7 +606,27 @@ describe("assemblePendingPanels", () => {
       .from("panel_members")
       .select("member_id")
       .eq("panel_id", panels[0].id);
-    expect(seats?.map((s) => s.member_id)).not.toContain(author.userId);
+    expect(seats?.map((s) => s.member_id)).toEqual([other.userId]);
+  });
+
+  it("sizes each panel from the setting of its own case type", async () => {
+    await setPanelSize("guide_edit", 3);
+    await suspendAllVerifiers();
+    for (let i = 0; i < 3; i++) await createVerifier();
+    const author = await makeUser();
+    const edit = await seedPendingReviewCase(
+      author.userId,
+      "Topology",
+      "guide_edit"
+    );
+    const publish = await seedPendingReviewCase(author.userId);
+
+    await assemblePendingPanels(admin);
+
+    const sizes = async (caseId: string) =>
+      (await panelsFor(caseId)).map((p) => p.target_seat_count);
+    expect(await sizes(edit.reviewCase.id)).toEqual([3]);
+    expect(await sizes(publish.reviewCase.id)).toEqual([1]);
   });
 
   it("is idempotent across repeated runs", async () => {
