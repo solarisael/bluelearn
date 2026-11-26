@@ -6,7 +6,7 @@ import Editor from "../Editor";
 
 vi.mock("mathlive", () => ({}));
 
-const IMPORTED_MARKDOWN = [
+const CANONICAL_MARKDOWN = [
   "First paragraph of the guide, before anything else.",
   "",
   "## A Heading",
@@ -18,8 +18,13 @@ const IMPORTED_MARKDOWN = [
   "| Column A | Column B |",
   "| -------- | -------- |",
   "| 1        | 2        |",
-  "",
 ].join("\n");
+
+// The same guide as a file saved elsewhere: extra blank lines and a final newline.
+const IMPORTED_MARKDOWN = CANONICAL_MARKDOWN.replace(
+  "else.\n\n",
+  "else.\n\n\n\n"
+).concat("\n");
 
 /**
  * Mirrors how the Contribute flow owns `body`: GuideInfo unmounts and remounts
@@ -89,7 +94,7 @@ describe("Editor .md import", () => {
     // FileReader resolves asynchronously; poll rather than sleeping a fixed
     // amount, so the test does not get flaky when the suite is under load.
     await waitFor(() =>
-      expect(onBodyChange).toHaveBeenCalledWith(IMPORTED_MARKDOWN)
+      expect(onBodyChange).toHaveBeenCalledWith(CANONICAL_MARKDOWN)
     );
   });
 
@@ -106,7 +111,7 @@ describe("Editor .md import", () => {
     importFile(container, IMPORTED_MARKDOWN);
 
     await waitFor(() =>
-      expect(onBodyChange).toHaveBeenCalledWith(IMPORTED_MARKDOWN)
+      expect(onBodyChange).toHaveBeenCalledWith(CANONICAL_MARKDOWN)
     );
 
     // Navigate to Preview: Editor unmounts and the preview reads `body`.
@@ -115,7 +120,7 @@ describe("Editor .md import", () => {
       await Promise.resolve();
     });
 
-    expect(getByTestId("preview-body").textContent).toBe(IMPORTED_MARKDOWN);
+    expect(getByTestId("preview-body").textContent).toBe(CANONICAL_MARKDOWN);
 
     // Navigate back to Content: Editor remounts and re-seeds from `body`.
     // Wait out the 1s change debounce so a re-serialized `body` would land.
@@ -124,6 +129,6 @@ describe("Editor .md import", () => {
       await new Promise((resolve) => setTimeout(resolve, 1100));
     });
 
-    expect(getByTestId("preview-body").textContent).toBe(IMPORTED_MARKDOWN);
+    expect(getByTestId("preview-body").textContent).toBe(CANONICAL_MARKDOWN);
   });
 });

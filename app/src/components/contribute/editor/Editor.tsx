@@ -21,8 +21,10 @@ import { toast } from "sonner";
 import { Callout } from "../../Callout";
 
 import { mathPlugin } from "./MathLivePlugin";
+import { emptyParagraphPlugin } from "./EmptyParagraphPlugin";
 import EditorToolbar from "./EditorToolbar";
 import type { MDXEditorMethods } from "@mdxeditor/editor";
+import { normalizeGuideMarkdown } from "@/lib/normalizeGuideMarkdown";
 import "@mdxeditor/editor/style.css";
 import "./Editor.css";
 
@@ -59,12 +61,13 @@ export default function Editor({
       // MDXEditor re-serializes `value` on mount (e.g. `_a_` -> `*a*`). That
       // isn't an edit, so don't push the rewritten text back to the parent.
       if (initialMarkdownNormalize) return;
-      latestRef.current = newMarkdown;
+      const canonical = normalizeGuideMarkdown(newMarkdown);
+      latestRef.current = canonical;
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current);
       }
       saveTimeoutRef.current = setTimeout(() => {
-        onChangeRef.current?.(newMarkdown);
+        onChangeRef.current?.(canonical);
         saveTimeoutRef.current = null;
       }, 1000);
     },
@@ -82,8 +85,8 @@ export default function Editor({
       saveTimeoutRef.current = null;
     }
     setMarkdown(newMarkdown);
-    latestRef.current = newMarkdown;
-    onChangeRef.current?.(newMarkdown);
+    latestRef.current = normalizeGuideMarkdown(newMarkdown);
+    onChangeRef.current?.(latestRef.current);
   }, []);
 
   // If the user clicks away (e.g., clicking "Save Draft" or "Next"),
@@ -178,6 +181,7 @@ export default function Editor({
       }),
       directivesPlugin({ directiveDescriptors: [CalloutDirectiveDescriptor] }),
       mathPlugin(),
+      emptyParagraphPlugin(),
       diffSourcePlugin({ viewMode: "rich-text" }),
       toolbarPlugin({
         toolbarContents: () => (

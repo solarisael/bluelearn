@@ -26,7 +26,7 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
   }
 
   return (
-    <div className="relative my-6 overflow-hidden rounded-lg border bg-muted">
+    <div className="code-block relative overflow-hidden rounded-lg border bg-muted">
       <div className="flex items-center justify-between border-b px-4 py-2">
         <span className="text-xs text-muted-foreground uppercase">
           {language ?? "text"}
