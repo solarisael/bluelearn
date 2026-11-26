@@ -1026,7 +1026,7 @@ describe("The first save from Check", () => {
     fireEvent.click(screen.getByRole("button", { name: "Practical" }));
 
     fireEvent.click(
-      screen.getAllByRole("button", { name: /^save drafts?$/i })[0]
+      screen.getAllByRole("button", { name: /^save draft$/i })[0]
     );
 
     await waitFor(() => expect(writes()).toEqual(["POST /guides"]));

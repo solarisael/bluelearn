@@ -443,7 +443,7 @@ export const ReviewSidebar = ({
         {!caseOpen && (
           <CollapsibleSection
             defaultOpen={true}
-            title={<p className="ml-auto">Panel Decisions</p>}
+            title={<p className="ml-auto">Verifier Decisions</p>}
           >
             <section className="space-y-4">
               <DecisionList decisions={revisionData.decisions} />

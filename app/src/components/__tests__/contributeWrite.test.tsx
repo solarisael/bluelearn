@@ -186,9 +186,7 @@ const editorSurface = () =>
   screen.findByRole("textbox", { name: "Guide body" });
 
 const saveDraft = () =>
-  fireEvent.click(
-    screen.getAllByRole("button", { name: /^save drafts?$/i })[0]
-  );
+  fireEvent.click(screen.getAllByRole("button", { name: /^save draft$/i })[0]);
 
 const createdGuide = async () => {
   const creates = () =>

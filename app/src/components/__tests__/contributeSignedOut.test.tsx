@@ -282,9 +282,7 @@ const bodyField = () =>
   screen.findByLabelText<HTMLTextAreaElement>("Guide body");
 
 const saveDraft = () =>
-  fireEvent.click(
-    screen.getAllByRole("button", { name: /^save drafts?$/i })[0]
-  );
+  fireEvent.click(screen.getAllByRole("button", { name: /^save draft$/i })[0]);
 
 const submitForReview = async () => {
   fireEvent.click(

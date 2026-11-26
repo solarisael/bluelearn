@@ -151,8 +151,7 @@ export const VariantDetails = ({
           </h2>
 
           <p className="py-1 text-xs text-muted-foreground">
-            Subjects are flat tags for categorizing guide content. At least one
-            subject is required.
+            Subjects group guides by topic. At least one subject is required.
           </p>
           <Separator />
         </div>

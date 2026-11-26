@@ -1,18 +1,16 @@
 import { Check, HardDrive, Loader2, Save, Scroll } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { GuideListItem } from "@bluelearn/schemas";
 
 import type {
   ContributionType,
   ObjectiveGraphNode,
 } from "@/types/contributions";
-import type { AnyStoredDraft } from "@/lib/contributionStorage";
 
 import { Separator } from "@/components/ui/separator";
 import { GuidelinesModal } from "@/components/modals/GuidelinesModal";
 import { GuideSubmitModal } from "@/components/modals/GuideSubmitModal";
 import { ObjectivePublishModal } from "@/components/modals/ObjectivePublishModal";
-import { getAllStoredDrafts } from "@/lib/contributionStorage";
 import { AddGuideNodeModal } from "@/components/modals/AddGuideNodeModal";
 import {
   Tooltip,
@@ -137,9 +135,6 @@ export const StepperActionHeader = ({
   const [openGuidelineModal, setOpenGuidelineModal] = useState(false);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [openAddGuideNodeModal, setOpenAddGuideNodeModal] = useState(false);
-  const [allStoredDrafts, setAllStoredDrafts] = useState<Array<AnyStoredDraft>>(
-    []
-  );
 
   const toggleGuidelineModal = () => setOpenGuidelineModal(!openGuidelineModal);
   const toggleSubmitModal = () => setShowSubmitModal(!showSubmitModal);
@@ -169,19 +164,7 @@ export const StepperActionHeader = ({
         ? "saved-locally"
         : "saved";
 
-  useEffect(() => {
-    // get all drafts from localstorage
-    setAllStoredDrafts(getAllStoredDrafts());
-  }, []);
-
-  const saveDraft = async () => {
-    if (!onSaveDraft) return;
-    const didSave = await onSaveDraft();
-    if (didSave === false) return;
-
-    // a new draft may now exist locally, refresh the count
-    setAllStoredDrafts(getAllStoredDrafts());
-  };
+  const saveDraft = () => onSaveDraft?.();
 
   return (
     <>
@@ -215,7 +198,7 @@ export const StepperActionHeader = ({
               onClick={saveDraft}
             >
               <Save className="size-4" />
-              {allStoredDrafts.length > 1 ? "Save Drafts" : "Save Draft"}
+              Save draft
             </button>
           )}
 
