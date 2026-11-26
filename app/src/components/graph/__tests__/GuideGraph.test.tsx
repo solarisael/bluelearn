@@ -3,10 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as XyflowReact from "@xyflow/react";
 import type { Walkthrough } from "@bluelearn/schemas";
-import {
-  GuideGraph,
-  layoutSignature,
-} from "@/components/graph/GuideGraph";
+import { GuideGraph, layoutSignature } from "@/components/graph/GuideGraph";
 import { WalkthroughGraph } from "@/components/graph/WalkthroughGraph";
 
 // Mock @xyflow/react to inspect the props passed to Controls and avoid DOM layout measurements in jsdom
