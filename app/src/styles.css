@@ -219,7 +219,7 @@
   }
 
   .markdown p {
-    @apply break-words whitespace-pre-wrap text-muted-foreground;
+    @apply break-words text-muted-foreground;
   }
 
   .markdown strong {
@@ -269,7 +269,7 @@
   }
 
   .markdown li {
-    @apply break-words whitespace-pre-wrap text-foreground;
+    @apply break-words text-foreground;
   }
 
   .markdown pre:not(.codeblock-pre) {
@@ -280,8 +280,11 @@
     @apply rounded border border-border/50 bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground;
   }
 
+  /* The code text takes its size from the guide body rule for pre. */
   .markdown pre code {
-    @apply border-0 bg-transparent p-0 text-sm text-current;
+    @apply border-0 bg-transparent p-0 text-current;
+    font-size: inherit;
+    line-height: inherit;
   }
 
   .markdown table {

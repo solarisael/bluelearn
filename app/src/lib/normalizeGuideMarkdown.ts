@@ -34,9 +34,11 @@ function closesFence(line: string, fence: Fence): boolean {
 }
 
 /**
- * Gives guide Markdown its one stored shape: blocks separated by exactly one
- * blank line, and no blank line before the first block or after the last.
- * Lines inside fenced code and math blocks are kept byte for byte.
+ * The last step of every save from the editor: a guide body is canonical when
+ * it is what the editor serializes, passed through this function, so saving it
+ * again gives the same bytes. The function itself only shortens each run of
+ * blank lines to one and drops blank lines before the first block and after
+ * the last; lines inside fenced code and math blocks are kept byte for byte.
  */
 export function normalizeGuideMarkdown(markdown: string): string {
   const lines: Array<string> = [];

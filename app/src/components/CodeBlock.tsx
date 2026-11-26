@@ -48,7 +48,7 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
       </div>
 
       <pre className="m-0 overflow-x-auto border-0 bg-transparent p-4">
-        <code className="font-mono text-sm">{code}</code>
+        <code className="font-mono">{code}</code>
       </pre>
     </div>
   );

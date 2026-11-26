@@ -13,6 +13,7 @@ import type { Guide } from "@bluelearn/schemas";
 import type { GuideType } from "@/types/guides";
 import { remarkCallout } from "@/lib/remarkCallout";
 import { remarkIndentedCodeAsParagraph } from "@/lib/remarkIndentedCodeAsParagraph";
+import { remarkSoftBreakAsLineBreak } from "@/lib/remarkSoftBreakAsLineBreak";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { CodeBlock } from "@/components/CodeBlock";
@@ -175,6 +176,7 @@ export const GuideReader = ({
             remarkDirective,
             remarkCallout,
             remarkIndentedCodeAsParagraph,
+            remarkSoftBreakAsLineBreak,
           ]}
           rehypePlugins={[
             rehypeRaw,

@@ -21,7 +21,7 @@ import { toast } from "sonner";
 import { Callout } from "../../Callout";
 
 import { mathPlugin } from "./MathLivePlugin";
-import { emptyParagraphPlugin } from "./EmptyParagraphPlugin";
+import { storableParagraphsPlugin } from "./StorableParagraphsPlugin";
 import EditorToolbar from "./EditorToolbar";
 import type { MDXEditorMethods } from "@mdxeditor/editor";
 import { normalizeGuideMarkdown } from "@/lib/normalizeGuideMarkdown";
@@ -78,15 +78,22 @@ export default function Editor({
   // so an imported file would otherwise never reach `markdown` or the parent's
   // `body` - the content would render in Lexical but be dropped on the next
   // remount (e.g. the Preview step round trip). Propagate it explicitly, and
-  // skip the debounce since an import is a single deliberate action.
-  const handleImportMarkdown = useCallback((newMarkdown: string) => {
+  // skip the debounce since an import is a single deliberate action. The
+  // parent gets what the editor wrote for the file, not the file's own text;
+  // the editor commits the loaded file on the next microtask.
+  const handleImportMarkdown = useCallback(() => {
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
       saveTimeoutRef.current = null;
     }
-    setMarkdown(newMarkdown);
-    latestRef.current = normalizeGuideMarkdown(newMarkdown);
-    onChangeRef.current?.(latestRef.current);
+    queueMicrotask(() => {
+      const newMarkdown = editorRef.current?.getMarkdown();
+      if (newMarkdown === undefined) return;
+      setMarkdown(newMarkdown);
+      const canonical = normalizeGuideMarkdown(newMarkdown);
+      latestRef.current = canonical;
+      onChangeRef.current?.(canonical);
+    });
   }, []);
 
   // If the user clicks away (e.g., clicking "Save Draft" or "Next"),
@@ -181,7 +188,7 @@ export default function Editor({
       }),
       directivesPlugin({ directiveDescriptors: [CalloutDirectiveDescriptor] }),
       mathPlugin(),
-      emptyParagraphPlugin(),
+      storableParagraphsPlugin(),
       diffSourcePlugin({ viewMode: "rich-text" }),
       toolbarPlugin({
         toolbarContents: () => (

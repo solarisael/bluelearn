@@ -42,7 +42,9 @@ describe("normalizeGuideMarkdown", () => {
 
   it("collapses again once a fence has closed", () => {
     expect(
-      normalizeGuideMarkdown("```\ncode\n\n\n```\nA\n\n\n\nB\n\n\n\n```\nx\n```")
+      normalizeGuideMarkdown(
+        "```\ncode\n\n\n```\nA\n\n\n\nB\n\n\n\n```\nx\n```"
+      )
     ).toBe("```\ncode\n\n\n```\nA\n\nB\n\n```\nx\n```");
   });
 
