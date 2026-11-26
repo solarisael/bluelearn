@@ -317,13 +317,22 @@ describe("Sending an edit for review", () => {
 });
 
 describe("The edit route", () => {
-  const enter = () => (Route.options.beforeLoad as () => Promise<void>)();
+  const here = {
+    pathname: "/guides/binary-search/original/edit",
+    searchStr: "",
+  };
+  const enter = () =>
+    (
+      Route.options.beforeLoad as (context: {
+        location: typeof here;
+      }) => Promise<void>
+    )({ location: here });
 
   it("sends a signed-out reader to the sign-in", async () => {
     sessionState.session = null;
 
     await expect(enter()).rejects.toMatchObject({
-      options: { to: "/login" },
+      options: { to: "/login", search: { redirect: here.pathname } },
     });
   });
 
