@@ -1,3 +1,4 @@
+import type { ReviewSettingCaseType } from "@bluelearn/schemas";
 import { admin, insert, makeUser, type Insert } from "../helpers";
 import { createGuideBase, createGuide, createGuideRevision } from "./guides";
 
@@ -77,17 +78,30 @@ export async function suspendAllVerifiers() {
   }
 }
 
-// A pending guide_publish case linked to a fresh submitted revision, with no
-// panel yet.
+// Panel sizes are global across the whole test database as well, so a test that
+// changes one must set it back when it ends.
+export async function setPanelSize(
+  caseType: ReviewSettingCaseType,
+  seatCount: number
+) {
+  await admin
+    .from("review_panel_settings")
+    .update({ seat_count: seatCount })
+    .eq("case_type", caseType)
+    .throwOnError();
+}
+
+// A pending case linked to a fresh submitted revision, with no panel yet.
 export async function seedPendingReviewCase(
   authorId: string,
-  title = "Topology"
+  title = "Topology",
+  caseType: Insert<"review_cases">["case_type"] = "guide_publish"
 ) {
   const base = await createGuideBase();
   const guide = await createGuide(base.id);
   const revision = await createGuideRevision(guide.id, { title });
   const reviewCase = await createReviewCase(authorId, {
-    case_type: "guide_publish",
+    case_type: caseType,
     status: "pending",
   });
   await createGuideReviewCase(reviewCase.id, revision.id);

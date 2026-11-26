@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { FileCheckCorner, Shield, Users } from "lucide-react";
+import { FileCheckCorner, Shield, SlidersHorizontal, Users } from "lucide-react";
 import type { LucideProps } from "lucide-react";
 import type { ForwardRefExoticComponent, RefAttributes } from "react";
 import { cn } from "@/lib/utils";
@@ -32,7 +32,21 @@ const items: Array<{
     icon: FileCheckCorner,
     roles: ["lead-verifier", "admin"],
   },
+  {
+    label: "Review Settings",
+    to: "/dashboard/review-settings",
+    icon: SlidersHorizontal,
+    roles: ["admin"],
+  },
 ];
+
+// The sidebar and the mobile tabs offer only the tabs the user's roles allow.
+function useVisibleItems() {
+  const { roles } = useAuth();
+  return items.filter(
+    (item) => !item.roles || item.roles.some((r) => roles.includes(r))
+  );
+}
 
 export const DashboardSidebar = () => {
   const pathname = useRouterState({
@@ -44,9 +58,7 @@ export const DashboardSidebar = () => {
   const isAdmin = roles.includes("admin");
   const isLeadVerifier = roles.includes("lead-verifier");
 
-  const visibleItems = items.filter(
-    (item) => !item.roles || item.roles.some((r) => roles.includes(r))
-  );
+  const visibleItems = useVisibleItems();
 
   return (
     <aside className="sticky top-[65px] hidden max-h-[calc(100vh-65px)] w-64 shrink-0 self-start overflow-y-auto px-6 py-6 md:block">
@@ -85,11 +97,12 @@ export const DashboardTabs = () => {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
+  const visibleItems = useVisibleItems();
 
   return (
     <nav className="-mx-4 mb-6 overflow-x-auto border-b px-4 sm:-mx-8 sm:px-8 md:hidden">
       <ul className="flex w-max items-center gap-6">
-        {items.map((item) => {
+        {visibleItems.map((item) => {
           const active = pathname === item.to;
 
           return (

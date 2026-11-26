@@ -643,14 +643,14 @@ CREATE INDEX guide_edges_to_guide_base_id ON guide_edges (to_guide_base_id);
 
 ### Deciding panel size
 
-`review_panels.target_seat_count` is decided at assembly time, in three steps:
+`review_panels.target_seat_count` for a verifier case (`guide_publish`, `guide_edit`) is decided at assembly time by `assemble_review_panel(case_id)`, in three steps:
 
-1. **Policy default per** `case_type`**.** A baseline count, e.g. `guide_publish`/`guide_edit` → 3 verifiers, `dispute`/`appeal`/`re_review` → 5 moderators (numbers illustrative). Higher-stakes governance gets a larger panel. This is a small static map (one odd number per `case_type`) that changes only on a policy decision, so it lives as an app-level constant, not a table. The value is read here and copied onto the panel, which freezes it.
-2. **Clamp to the eligible pool.** The eligible pool is the role pool that matches the case type (verifiers vs moderators) minus anyone recused, conflicted, suspended (`profiles.is_suspended`), or the case author. You cannot seat more panelists than exist: `target = min(policy_default, eligible_pool_size)`.
-3. **Round down to odd.** A majority must always be decidable, so an even clamp is reduced by one (`4 → 3`). A pool too small to seat the minimum (e.g. fewer than 3 eligible) blocks assembly rather than seating an even or trivially small panel.
+1. **Configured size per** `case_type`**.** The baseline count lives in `review_panel_settings`, one row per verifier case type (`case_type` primary key, `seat_count`, `updated_at`, `updated_by`). A check keeps `seat_count` odd and at least 1. Row level security lets only admins read or change a row, through the Review settings tab of the dashboard, and there is no insert or delete policy: the migration seeds both rows at 1. The value is read here and copied onto the panel, which freezes it, so a change applies to the next panel only.
+2. **Clamp to the eligible pool.** The eligible pool (`eligible_panel_verifiers`) is every verifier whose `user_statuses.status` is `active`, minus the case author. You cannot seat more panelists than exist: `target = min(seat_count, eligible_pool_size)`.
+3. **Round down to odd.** A majority must always be decidable, so an even clamp is reduced by one (`4 → 3`). A pool with no eligible verifier blocks assembly; a single eligible verifier is enough for a panel of one.
 
 ```text
-target_seat_count = round_down_to_odd( min( policy_default(case_type), eligible_pool_size ) )
+target_seat_count = round_down_to_odd( min( review_panel_settings.seat_count(case_type), eligible_pool_size ) )
 ```
 
 The same eligibility filter feeds the replacement flow: when a seat is `replaced`, the new panelist is drawn from this pool minus those already seated.

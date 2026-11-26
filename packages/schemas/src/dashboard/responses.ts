@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { userStatusSchema } from "./enums";
+import { reviewSettingCaseTypeSchema, userStatusSchema } from "./enums";
 
 export const successResponseSchema = z.object({
   success: z.boolean(),
@@ -61,4 +61,17 @@ const assignmentRowSchema = z.object({
 export const assignmentsTableResponseSchema = z.object({
   data: z.array(assignmentRowSchema),
   total: z.number().int(),
+});
+
+const reviewSettingRowSchema = z.object({
+  case_type: reviewSettingCaseTypeSchema,
+  seat_count: z.number().int(),
+  updated_at: z.string(),
+  updated_by: z.string().nullable(),
+});
+export const reviewSettingsResponseSchema = z.object({
+  data: z.array(reviewSettingRowSchema),
+});
+export const reviewSettingResponseSchema = z.object({
+  data: reviewSettingRowSchema,
 });

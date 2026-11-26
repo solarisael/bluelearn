@@ -13,6 +13,8 @@ import {
   fetchMembersTable,
   fetchAssignmentsTable,
   reassignPanelMember,
+  fetchReviewSettings,
+  updateReviewSetting,
 } from "../services/dashboard.service";
 import { jsonContent, errorResponses, validate } from "../lib/openapi";
 import {
@@ -29,9 +31,63 @@ import {
   rolesTableQuerySchema,
   membersTableQuerySchema,
   assignmentsTableQuerySchema,
+  reviewSettingParamSchema,
+  updateReviewSettingSchema,
+  reviewSettingsResponseSchema,
+  reviewSettingResponseSchema,
 } from "@bluelearn/schemas";
 
 export const dashboardRouter = new Hono<HonoEnv>()
+  // The review settings routes come first, so a path such as
+  // /review-settings/suspend never reaches the /:id routes below.
+  // Get the panel size of each verifier case type
+  .get(
+    "/review-settings",
+    describeRoute({
+      tags: ["dashboard"],
+      summary: "View review panel sizes",
+      responses: {
+        200: jsonContent(
+          reviewSettingsResponseSchema,
+          "Panel size per case type"
+        ),
+        ...errorResponses(401, 403),
+      },
+    }),
+    requireUser,
+    async (c) => {
+      const data = await fetchReviewSettings(c.get("supabase"));
+      return c.json({ data }, 200);
+    }
+  )
+
+  // Change the panel size of one verifier case type
+  .patch(
+    "/review-settings/:caseType",
+    describeRoute({
+      tags: ["dashboard"],
+      summary: "Change a review panel size",
+      responses: {
+        200: jsonContent(reviewSettingResponseSchema, "The changed panel size"),
+        ...errorResponses(400, 401, 403),
+      },
+    }),
+    requireUser,
+    validate("param", reviewSettingParamSchema),
+    validate("json", updateReviewSettingSchema),
+    async (c) => {
+      const { caseType } = c.req.valid("param");
+      const { seat_count } = c.req.valid("json");
+      const data = await updateReviewSetting(
+        c.get("supabase"),
+        caseType,
+        seat_count,
+        c.get("user").id
+      );
+      return c.json({ data }, 200);
+    }
+  )
+
   // Get user status (Active, Inactive, Suspended)
   .get(
     "/:id/status",

@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect } from "vitest";
 import app from "../src/index";
 import { admin, auth, env, jsonAuth, makeUser, type Insert } from "./helpers";
 import { assemblePendingPanels } from "../src/services/review.service";
@@ -9,6 +9,7 @@ import {
   createGuideReviewCase,
   createVerifier,
   suspendAllVerifiers,
+  setPanelSize,
   seedPendingReviewCase,
   seedSeatedReviewCase,
 } from "./factories/reviews";
@@ -543,31 +544,14 @@ async function castApprove(token: string, caseId: string) {
 }
 
 describe("assemblePendingPanels", () => {
-  it("seats an odd panel and moves the case to in_review", async () => {
-    const author = await makeUser();
-    await createVerifier();
-    await createVerifier();
-    await createVerifier();
-    const { reviewCase } = await seedPendingReviewCase(author.userId);
-
-    await assemblePendingPanels(admin);
-
-    const panels = await panelsFor(reviewCase.id);
-    expect(panels).toHaveLength(1);
-    expect(panels[0].target_seat_count % 2).toBe(1);
-    expect(await caseStatus(reviewCase.id)).toBe("in_review");
-
-    const { data: seats } = await admin
-      .from("panel_members")
-      .select("id")
-      .eq("panel_id", panels[0].id);
-    expect(seats).toHaveLength(panels[0].target_seat_count);
+  afterEach(async () => {
+    await setPanelSize("guide_publish", 1);
+    await setPanelSize("guide_edit", 1);
   });
 
-  it("leaves the case pending when the verifier pool is too small", async () => {
+  it("leaves the case pending when no verifier is eligible", async () => {
     await suspendAllVerifiers();
     const author = await makeUser();
-    await createVerifier(); // one eligible verifier, below the minimum panel
     const { reviewCase } = await seedPendingReviewCase(author.userId);
 
     await assemblePendingPanels(admin);
@@ -576,12 +560,45 @@ describe("assemblePendingPanels", () => {
     expect(await caseStatus(reviewCase.id)).toBe("pending");
   });
 
-  it("excludes the case author from their own panel", async () => {
+  it.each([
+    [2, 1],
+    [3, 3],
+  ])(
+    "with a size of 3 and %i eligible verifiers, seats %i",
+    async (eligible, seated) => {
+      await setPanelSize("guide_publish", 3);
+      await suspendAllVerifiers();
+      const author = await makeUser();
+      for (let i = 0; i < eligible; i++) await createVerifier();
+      const { reviewCase } = await seedPendingReviewCase(author.userId);
+
+      await assemblePendingPanels(admin);
+
+      const panels = await panelsFor(reviewCase.id);
+      expect(panels.map((p) => p.target_seat_count)).toEqual([seated]);
+      const { data: seats } = await admin
+        .from("panel_members")
+        .select("id")
+        .eq("panel_id", panels[0].id);
+      expect(seats).toHaveLength(seated);
+      expect(await caseStatus(reviewCase.id)).toBe("in_review");
+    }
+  );
+
+  // With one seat, a panel that seated its author would let them approve their
+  // own guide alone. The author is the only active verifier here, so a broken
+  // exclusion seats them every time instead of by chance.
+  it("never seats the case author, even as the only eligible verifier", async () => {
+    await suspendAllVerifiers();
     const author = await createVerifier();
-    await createVerifier();
-    await createVerifier();
     const { reviewCase } = await seedPendingReviewCase(author.userId);
 
+    await assemblePendingPanels(admin);
+
+    expect(await panelsFor(reviewCase.id)).toHaveLength(0);
+    expect(await caseStatus(reviewCase.id)).toBe("pending");
+
+    const other = await createVerifier();
     await assemblePendingPanels(admin);
 
     const panels = await panelsFor(reviewCase.id);
@@ -589,7 +606,27 @@ describe("assemblePendingPanels", () => {
       .from("panel_members")
       .select("member_id")
       .eq("panel_id", panels[0].id);
-    expect(seats?.map((s) => s.member_id)).not.toContain(author.userId);
+    expect(seats?.map((s) => s.member_id)).toEqual([other.userId]);
+  });
+
+  it("sizes each panel from the setting of its own case type", async () => {
+    await setPanelSize("guide_edit", 3);
+    await suspendAllVerifiers();
+    for (let i = 0; i < 3; i++) await createVerifier();
+    const author = await makeUser();
+    const edit = await seedPendingReviewCase(
+      author.userId,
+      "Topology",
+      "guide_edit"
+    );
+    const publish = await seedPendingReviewCase(author.userId);
+
+    await assemblePendingPanels(admin);
+
+    const sizes = async (caseId: string) =>
+      (await panelsFor(caseId)).map((p) => p.target_seat_count);
+    expect(await sizes(edit.reviewCase.id)).toEqual([3]);
+    expect(await sizes(publish.reviewCase.id)).toEqual([1]);
   });
 
   it("is idempotent across repeated runs", async () => {
@@ -603,6 +640,67 @@ describe("assemblePendingPanels", () => {
     await assemblePendingPanels(admin);
 
     expect(await panelsFor(reviewCase.id)).toHaveLength(1);
+  });
+});
+
+describe("a one-seat panel", () => {
+  // At the default size of 1, the only eligible verifier takes the seat.
+  async function seatOneVerifier(title: string) {
+    await suspendAllVerifiers();
+    const verifier = await createVerifier();
+    const author = await makeUser();
+    const pending = await seedPendingReviewCase(author.userId, title);
+
+    await assemblePendingPanels(admin);
+
+    const panels = await panelsFor(pending.reviewCase.id);
+    expect(panels.map((p) => p.target_seat_count)).toEqual([1]);
+    return { verifier, ...pending };
+  }
+
+  it("publishes the guide on one approval", async () => {
+    const { verifier, reviewCase, guide, revision } =
+      await seatOneVerifier("Group Actions");
+
+    const res = await castApprove(verifier.token, reviewCase.id);
+
+    expect(res.status).toBe(200);
+    expect(await caseStatus(reviewCase.id)).toBe("approved");
+    const { data: g } = await admin
+      .from("guides")
+      .select("status, current_revision_id")
+      .eq("id", guide.id)
+      .single();
+    expect(g).toEqual({
+      status: "published",
+      current_revision_id: revision.id,
+    });
+  });
+
+  it("closes as rejected on one request for changes and publishes nothing", async () => {
+    const { verifier, reviewCase, guide } = await seatOneVerifier("Cosets");
+
+    const res = await app.request(
+      `/reviews/cases/${reviewCase.id}/decisions`,
+      jsonAuth(verifier.token, "POST", {
+        decision: "rejected",
+        notes: "Needs a worked example.",
+        reasons: ["clarity_issue"],
+      }),
+      env
+    );
+
+    expect(res.status).toBe(200);
+    expect(await caseStatus(reviewCase.id)).toBe("rejected");
+    const [panel] = await panelsFor(reviewCase.id);
+    expect(panel.outcome).toBe("rejected");
+    expect(panel.closed_at).not.toBeNull();
+    const { data: g } = await admin
+      .from("guides")
+      .select("status, current_revision_id")
+      .eq("id", guide.id)
+      .single();
+    expect(g).toEqual({ status: "draft", current_revision_id: null });
   });
 });
 
