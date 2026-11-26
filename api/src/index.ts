@@ -32,6 +32,7 @@ import { subjectsRouter } from "./routes/subjects";
 import { reviewsRouter } from "./routes/reviews";
 import { mediaRouter } from "./routes/media";
 import { searchRouter } from "./routes/search";
+import { guideProposalsRouter } from "./routes/proposals";
 import { dashboardRouter } from "./routes/dashboard";
 import { contributeRouter } from "./routes/contribute";
 
@@ -65,6 +66,7 @@ const app = new Hono<HonoEnv>()
   .route("/media", mediaRouter)
   .route("/search", searchRouter)
   .route("/contribute", contributeRouter)
+  .route("/guide-proposals", guideProposalsRouter)
   .route("/dashboard", dashboardRouter);
 
 // Services throw ServiceError to signal HTTP-meaningful failures; map them to

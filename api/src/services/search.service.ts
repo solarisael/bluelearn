@@ -23,6 +23,9 @@ export const OBJECTIVES_COLLECTION = "objectives";
 type GuideRow = Parameters<typeof buildGuideListItems>[1][number];
 type ObjectiveRow = Parameters<typeof buildObjectiveListItems>[1][number];
 
+// The guide document's vector field; never part of an answer's documents.
+export const GUIDE_EMBEDDING_FIELD = "embedding";
+
 // Indexed guide document, same shape the /guides list endpoint returns.
 export const guidesCollectionSchema = {
   name: GUIDES_COLLECTION,
@@ -37,6 +40,16 @@ export const guidesCollectionSchema = {
     { name: "author", type: "string", optional: true },
     { name: "duration_minutes", type: "int32" },
     { name: "tags", type: "object[]", optional: true, facet: true },
+    // Filled by Typesense itself from the title and summary, with a model it
+    // downloads and runs in-process; compared against a query's own vector.
+    {
+      name: GUIDE_EMBEDDING_FIELD,
+      type: "float[]",
+      embed: {
+        from: ["title", "summary"],
+        model_config: { model_name: "ts/all-MiniLM-L12-v2" },
+      },
+    },
   ],
 } as const;
 
@@ -164,6 +177,9 @@ export async function searchCollections(
     collection,
     q: input.q,
     query_by: queryBy ?? SEARCH_COLLECTIONS[collection].queryBy,
+    // Vectors only rank; no answer carries them. Collections without the
+    // field accept the exclusion as a no-op.
+    exclude_fields: GUIDE_EMBEDDING_FIELD,
     page: input.page,
     per_page: input.per_page,
     ...(input.filter_by && { filter_by: input.filter_by }),
@@ -216,6 +232,51 @@ export async function searchCollections(
     };
   });
   return results;
+}
+
+// How many published guides a text is compared against.
+const SIMILAR_GUIDES = 8;
+
+// The published guides most like a text, best first. "hybrid" ranks on the
+// plain fields and the embedding together; "keyword" on the plain fields
+// alone. Any failure throws, so the caller chooses how to fall back.
+export async function findSimilarGuides(
+  env: Bindings,
+  text: string,
+  engine: "hybrid" | "keyword"
+): Promise<GuideListItem[]> {
+  const { queryBy } = SEARCH_COLLECTIONS[GUIDES_COLLECTION];
+  const res = await typesenseFetch(env, "/multi_search", {
+    method: "POST",
+    body: JSON.stringify({
+      searches: [
+        {
+          collection: GUIDES_COLLECTION,
+          q: text,
+          ...(engine === "hybrid"
+            ? {
+                query_by: `${queryBy},${GUIDE_EMBEDDING_FIELD}`,
+                // Typesense's advice for long hybrid queries: drop no words
+                // to find keyword matches, so a loose match on a few words
+                // cannot outrank the closest vectors.
+                drop_tokens_threshold: 0,
+              }
+            : { query_by: queryBy }),
+          filter_by: "status:=published",
+          exclude_fields: GUIDE_EMBEDDING_FIELD,
+          per_page: SIMILAR_GUIDES,
+        },
+      ],
+    }),
+  });
+  if (!res.ok)
+    throw new Error(`Typesense responded ${res.status}: ${await res.text()}`);
+
+  const body = (await res.json()) as { results: TypesenseSearchResult[] };
+  const [result] = body.results;
+  if (result.error)
+    throw new Error(`Typesense answered ${result.code}: ${result.error}`);
+  return (result.hits ?? []).map((hit) => hit.document as GuideListItem);
 }
 
 // Upsert the document, or delete by id when doc is null (unpublished).
