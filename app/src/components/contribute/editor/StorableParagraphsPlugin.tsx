@@ -13,6 +13,7 @@ import {
   $isDecoratorNode,
   $isElementNode,
   $isLineBreakNode,
+  $isNodeSelection,
   $isParagraphNode,
   $isRangeSelection,
   HISTORY_MERGE_TAG,
@@ -64,9 +65,12 @@ function $unstorableParagraphs(isDocument: boolean) {
     return { empty: [], broken: [] };
   }
 
+  // A selected image stands in for the caret in its paragraph.
   const caret = $isRangeSelection(selection)
     ? selection.anchor.getNode()
-    : null;
+    : $isNodeSelection(selection)
+      ? selection.getNodes()[0]
+      : null;
   const caretParagraph = caret
     ? [caret, ...caret.getParents()].find($isParagraphNode)
     : null;

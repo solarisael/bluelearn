@@ -25,36 +25,80 @@ function renderBody(body: string): HTMLElement {
   return container.querySelector("article") as HTMLElement;
 }
 
+// The text nodes directly inside an element. The guide body shows each
+// newline among them as a line break.
+function ownText(element: Element | null): Array<string> {
+  return [...(element?.childNodes ?? [])]
+    .filter((node) => node.nodeType === Node.TEXT_NODE)
+    .map((node) => node.textContent ?? "");
+}
+
+// Shapes the seeded guides do not contain: the body, the last element it
+// renders for the selector, and that element's text and line breaks.
+const KEPT_AS_WRITTEN = [
+  ["spaces in a row", "a   b    c", "p", "a   b    c", 0],
+  ["a tab", "a\tb", "p", "a\tb", 0],
+  [
+    "an old indented block",
+    "Intro\n\n    line one\n        deeper  two\n    three",
+    "p",
+    "    line one\ndeeper  two\nthree",
+    2,
+  ],
+  [
+    "a raw HTML paragraph with a newline",
+    "<p>a\nb   c</p>",
+    "p",
+    "a\nb   c",
+    0,
+  ],
+  ["inline code with spaces", "x `a   b` y", "code", "a   b", 0],
+  ["a blockquote with spaces", "> a   b", "blockquote p", "a   b", 0],
+  ["a callout with spaces", ":::note\na   b\n:::", "p", "a   b", 0],
+  ["a table cell with spaces", "| A |\n| - |\n| a   b |", "td", "a   b", 0],
+  ["a soft break in a paragraph", "first\nsecond", "p", "first\nsecond", 0],
+  [
+    "a soft break in a list item",
+    "* first\n  second",
+    "li",
+    "first\nsecond",
+    0,
+  ],
+  ["a heading with spaces", "## a   b", "h2", "a   b", 0],
+  ["a hard break", "a\\\nb", "p", "a\nb", 1],
+] as const;
+
 describe("GuideReader body", () => {
-  it("shows a soft line break as a line break, in a paragraph and in a list item", () => {
-    const article = renderBody("Line one\nline two\n\n* Item one\n  item two");
+  it("drops the newlines between the blocks of a list", () => {
+    const article = renderBody("* a\n  * b\n* c\n\n1. d\n\n   e\n2. f");
 
-    for (const block of [
-      article.querySelector("p"),
-      article.querySelector("li"),
-    ]) {
-      expect(block?.querySelectorAll("br")).toHaveLength(1);
+    const lists = article.querySelectorAll("ul, ol, li");
+    expect(lists).toHaveLength(8);
+    for (const element of lists) {
+      expect(ownText(element).filter((text) => /^\s+$/.test(text))).toEqual([]);
     }
-    expect(article.querySelector("p")?.textContent).toBe("Line one\nline two");
+    // An item's text ends where its nested list begins.
+    expect(ownText(article.querySelector("li"))).toEqual(["a"]);
   });
 
-  it("keeps a blank line as a paragraph break, with no line break", () => {
-    const article = renderBody("Line one\n\nline two");
-
-    expect(
-      [...article.querySelectorAll("p")].map((p) => p.textContent)
-    ).toEqual(["Line one", "line two"]);
-    expect(article.querySelectorAll("br")).toHaveLength(0);
-  });
-
-  it("adds no line break between nested blocks or inside a code block", () => {
+  it("keeps the whitespace inside paragraphs, code and the text of a list item", () => {
     const article = renderBody(
-      "* One\n  * Inner\n\n* Loose\n\n```js\nconst a = 1;\nconst b = 2;\n```"
+      "**a**\n**b**\n\n`   `\n\n```js\n   \n```\n\n* **c**\n  **d**"
     );
 
-    expect(article.querySelectorAll("br")).toHaveLength(0);
-    expect(article.querySelector("pre code")?.textContent).toBe(
-      "const a = 1;\nconst b = 2;"
-    );
+    expect(ownText(article.querySelector("p"))).toEqual(["\n"]);
+    expect(article.querySelector("p code")?.textContent).toBe("   ");
+    expect(article.querySelector("pre code")?.textContent).toBe("   ");
+    expect(ownText(article.querySelector("li"))).toEqual(["\n"]);
   });
+
+  it.each(KEPT_AS_WRITTEN)(
+    "keeps %s as written",
+    (_name, body, selector, text, lineBreaks) => {
+      const element = [...renderBody(body).querySelectorAll(selector)].at(-1);
+
+      expect(element?.textContent).toBe(text);
+      expect(element?.querySelectorAll("br")).toHaveLength(lineBreaks);
+    }
+  );
 });

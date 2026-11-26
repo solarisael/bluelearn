@@ -338,6 +338,7 @@
 
 .mdxeditor-content p {
   color: var(--foreground);
+  white-space: pre-wrap;
   overflow-wrap: break-word;
 }
 
@@ -382,6 +383,7 @@
    hand them back to the shared guide body rules. */
 .mdxeditor-content li {
   margin-block: revert-layer;
+  white-space: pre-wrap;
 }
 
 .mdxeditor-content blockquote {

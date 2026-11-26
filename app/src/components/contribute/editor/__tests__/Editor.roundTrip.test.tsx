@@ -9,10 +9,12 @@ import {
   waitFor,
 } from "@testing-library/react";
 import {
+  $createNodeSelection,
   $createParagraphNode,
   $createTextNode,
   $getRoot,
   $isParagraphNode,
+  $setSelection,
 } from "lexical";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Editor from "../Editor";
@@ -319,6 +321,44 @@ describe("Editor round trip", () => {
       expect(shownBlocks(reopened.editor)).toEqual(["Top", ...left, "Z"]);
     }
   );
+
+  it("keeps the line break after a selected image until the selection leaves its paragraph", async () => {
+    const { editor, root } = await openEditor(
+      "![First](/first.png)\n\n![Second](/second.png)"
+    );
+    const firstParagraph = () =>
+      editor.getEditorState().read(() =>
+        $getRoot()
+          .getFirstChildOrThrow<ParagraphNode>()
+          .getChildren()
+          .map((node) => node.getType())
+      );
+    // A click on an image selects the image itself, not a place in the text.
+    const clickImage = (index: number) =>
+      update(editor, () => {
+        const image = $getRoot()
+          .getChildAtIndex<ParagraphNode>(index)
+          ?.getFirstChildOrThrow();
+        const selection = $createNodeSelection();
+        if (image) selection.add(image.getKey());
+        $setSelection(selection);
+      });
+
+    act(() => {
+      root.focus();
+    });
+    await update(editor, () => {
+      $getRoot().getFirstChildOrThrow<ParagraphNode>().selectEnd();
+    });
+    await pressEnter(root, true);
+    expect(firstParagraph()).toEqual(["image", "linebreak"]);
+
+    await clickImage(0);
+    expect(firstParagraph()).toEqual(["image", "linebreak"]);
+
+    await clickImage(1);
+    expect(firstParagraph()).toEqual(["image"]);
+  });
 
   it.each(Object.entries(FINAL_BLOCKS))(
     "keeps a place for the caret below a final %s",

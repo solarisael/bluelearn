@@ -219,7 +219,7 @@
   }
 
   .markdown p {
-    @apply break-words text-muted-foreground;
+    @apply break-words whitespace-pre-wrap text-muted-foreground;
   }
 
   .markdown strong {
@@ -269,7 +269,7 @@
   }
 
   .markdown li {
-    @apply break-words text-foreground;
+    @apply break-words whitespace-pre-wrap text-foreground;
   }
 
   .markdown pre:not(.codeblock-pre) {

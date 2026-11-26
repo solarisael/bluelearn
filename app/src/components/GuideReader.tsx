@@ -11,9 +11,9 @@ import { createElement } from "react";
 import type { ReactElement } from "react";
 import type { Guide } from "@bluelearn/schemas";
 import type { GuideType } from "@/types/guides";
+import { rehypeDropListWhitespace } from "@/lib/rehypeDropListWhitespace";
 import { remarkCallout } from "@/lib/remarkCallout";
 import { remarkIndentedCodeAsParagraph } from "@/lib/remarkIndentedCodeAsParagraph";
-import { remarkSoftBreakAsLineBreak } from "@/lib/remarkSoftBreakAsLineBreak";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { CodeBlock } from "@/components/CodeBlock";
@@ -176,9 +176,10 @@ export const GuideReader = ({
             remarkDirective,
             remarkCallout,
             remarkIndentedCodeAsParagraph,
-            remarkSoftBreakAsLineBreak,
           ]}
           rehypePlugins={[
+            // Before rehypeRaw, which joins each newline to the text beside it.
+            rehypeDropListWhitespace,
             rehypeRaw,
             [rehypeSanitize, sanitizeSchema],
             rehypeKatex,
