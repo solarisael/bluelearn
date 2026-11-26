@@ -7,6 +7,7 @@ import { StepperActionHeader } from "@/components/contribute/StepperActionHeader
 import { Content } from "@/components/contribute/steps/Content";
 import { GuideDetails } from "@/components/contribute/steps/guide/GuideDetails";
 import { GuideTitleField } from "@/components/contribute/steps/guide/GuideTitleField";
+import { TitleMatches } from "@/components/contribute/steps/guide/TitleMatches";
 import { EditorSidebar } from "@/components/sidebar/EditorSidebar";
 
 type SubjectOption = {
@@ -122,6 +123,11 @@ export const GuideInfo = ({
               title={guideContData.title}
               onTitleChange={(title) => onGuideChange({ title })}
               autoFocus={!titled}
+            />
+
+            <TitleMatches
+              title={guideContData.title}
+              canClaim={guideContData.revisionId === null}
             />
 
             <Content
