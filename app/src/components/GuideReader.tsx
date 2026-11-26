@@ -11,6 +11,7 @@ import { createElement } from "react";
 import type { ReactElement } from "react";
 import type { Guide } from "@bluelearn/schemas";
 import type { GuideType } from "@/types/guides";
+import { rehypeDropListWhitespace } from "@/lib/rehypeDropListWhitespace";
 import { remarkCallout } from "@/lib/remarkCallout";
 import { remarkIndentedCodeAsParagraph } from "@/lib/remarkIndentedCodeAsParagraph";
 import { Separator } from "@/components/ui/separator";
@@ -177,10 +178,29 @@ export const GuideReader = ({
             remarkIndentedCodeAsParagraph,
           ]}
           rehypePlugins={[
+            // Before rehypeRaw, which joins each newline to the text beside it.
+            rehypeDropListWhitespace,
             rehypeRaw,
             [rehypeSanitize, sanitizeSchema],
             rehypeKatex,
           ]}
+          remarkRehypeOptions={{
+            handlers: {
+              // One line break, as in the editor. The default handler also
+              // writes a newline after the `br`, which `white-space: pre-wrap`
+              // draws as an empty line.
+              break(state, node) {
+                const br = {
+                  type: "element" as const,
+                  tagName: "br",
+                  properties: {},
+                  children: [],
+                };
+                state.patch(node, br);
+                return state.applyData(node, br);
+              },
+            },
+          }}
           components={{
             h1: renderHeading(1),
             h2: renderHeading(2),

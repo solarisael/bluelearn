@@ -129,6 +129,67 @@
     scroll-behavior: smooth;
   }
 
+  /* == GUIDE BODY ==
+     Type sizes and vertical spacing of a guide body, shared by the reader
+     (.markdown) and the editor (.mdxeditor-content), so the gap a writer
+     sees is the gap a reader gets. */
+
+  /* The reader's body takes the page's base size; the editor's sits inside a
+     smaller tab panel, so it restates that base. */
+  .mdxeditor-content {
+    @apply text-base;
+  }
+
+  :is(.markdown, .mdxeditor-content) h2 {
+    @apply mt-6 mb-2 text-xl;
+  }
+
+  :is(.markdown, .mdxeditor-content) h3 {
+    @apply mt-4 mb-2 text-lg;
+  }
+
+  :is(.markdown, .mdxeditor-content) h4 {
+    @apply mt-4 mb-2 text-base;
+  }
+
+  :is(.markdown, .mdxeditor-content) :is(h5, h6) {
+    @apply mt-4 mb-2 text-sm;
+  }
+
+  :is(.markdown, .mdxeditor-content) :is(p, blockquote) {
+    @apply mb-4 text-sm leading-relaxed;
+  }
+
+  :is(.markdown, .mdxeditor-content) :is(ul, ol) {
+    @apply space-y-1;
+  }
+
+  :is(.markdown, .mdxeditor-content) :is(ul, ol) :is(ul, ol) {
+    @apply mt-1;
+  }
+
+  :is(.markdown, .mdxeditor-content) li {
+    @apply leading-relaxed;
+  }
+
+  /* A code block is CodeBlock's box in the reader and the CodeMirror wrapper
+     in the editor. */
+  :is(.markdown .code-block, .mdxeditor-content [class*="_codeMirrorWrapper"]) {
+    @apply my-6;
+  }
+
+  :is(.markdown pre, .mdxeditor-content .cm-scroller) {
+    @apply text-sm;
+  }
+
+  :is(.markdown, .mdxeditor-content) table {
+    @apply my-4;
+  }
+
+  :is(.markdown, .mdxeditor-content) :is(th, td) {
+    @apply text-sm;
+  }
+
   .markdown h1,
   .markdown h2,
   .markdown h3,
@@ -144,27 +205,21 @@
   }
 
   .markdown h2 {
-    @apply mt-6 mb-2 text-xl font-semibold tracking-[-0.03em];
+    @apply font-semibold tracking-[-0.03em];
   }
 
-  .markdown h3 {
-    @apply mt-4 mb-2 text-lg font-semibold;
-  }
-
-  .markdown h4 {
-    @apply mt-4 mb-2 text-base font-semibold;
-  }
-
+  .markdown h3,
+  .markdown h4,
   .markdown h5 {
-    @apply mt-4 mb-2 text-sm font-semibold;
+    @apply font-semibold;
   }
 
   .markdown h6 {
-    @apply mt-4 mb-2 text-sm font-semibold text-muted-foreground;
+    @apply font-semibold text-muted-foreground;
   }
 
   .markdown p {
-    @apply mb-4 text-sm leading-relaxed break-words whitespace-pre-wrap text-muted-foreground;
+    @apply break-words whitespace-pre-wrap text-muted-foreground;
   }
 
   .markdown strong {
@@ -176,69 +231,72 @@
   }
 
   .markdown ul {
-    @apply list-disc space-y-1 pl-6;
+    @apply list-disc pl-6;
   }
 
   .markdown ul ul {
     list-style-type: circle;
-    @apply mt-1 space-y-1 pl-6;
+    @apply pl-6;
   }
 
   .markdown ul ul ul {
     list-style-type: square;
-    @apply mt-1 space-y-1 pl-6;
+    @apply pl-6;
   }
 
   .markdown ol {
-    @apply list-decimal space-y-1 pl-6;
+    @apply list-decimal pl-6;
   }
 
   .markdown ol ol {
     list-style-type: lower-alpha;
-    @apply mt-1 space-y-1 pl-6;
+    @apply pl-6;
   }
 
   .markdown ol ol ol {
     list-style-type: lower-roman;
-    @apply mt-1 space-y-1 pl-6;
+    @apply pl-6;
   }
 
   .markdown ul ol {
     list-style-type: decimal;
-    @apply mt-1 space-y-1 pl-6;
+    @apply pl-6;
   }
 
   .markdown ol ul {
     list-style-type: disc;
-    @apply mt-1 space-y-1 pl-6;
+    @apply pl-6;
   }
 
   .markdown li {
-    @apply leading-relaxed break-words whitespace-pre-wrap text-foreground;
+    @apply break-words whitespace-pre-wrap text-foreground;
   }
 
   .markdown pre:not(.codeblock-pre) {
-    @apply my-4 max-w-full overflow-x-auto rounded-lg border border-border bg-muted p-4 font-mono text-sm;
+    @apply my-4 max-w-full overflow-x-auto rounded-lg border border-border bg-muted p-4 font-mono;
   }
 
   .markdown code {
     @apply rounded border border-border/50 bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground;
   }
 
+  /* The code text takes its size from the guide body rule for pre. */
   .markdown pre code {
-    @apply border-0 bg-transparent p-0 text-sm text-current;
+    @apply border-0 bg-transparent p-0 text-current;
+    font-size: inherit;
+    line-height: inherit;
   }
 
   .markdown table {
-    @apply my-4 block w-full border-collapse overflow-x-auto;
+    @apply block w-full border-collapse overflow-x-auto;
   }
 
   .markdown th {
-    @apply border border-border bg-muted px-4 py-2.5 text-left text-sm font-semibold text-foreground;
+    @apply border border-border bg-muted px-4 py-2.5 text-left font-semibold text-foreground;
   }
 
   .markdown td {
-    @apply border border-border px-4 py-2.5 text-sm text-muted-foreground;
+    @apply border border-border px-4 py-2.5 text-muted-foreground;
   }
 
   .markdown .katex-display {
