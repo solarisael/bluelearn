@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { findTitleMatches } from "@/lib/api/contribute";
 
 // Long enough for a word in progress to settle before asking.
-export const TITLE_MATCH_DELAY_MS = 400;
+const TITLE_MATCH_DELAY_MS = 400;
 
 type PropTypes = {
   title: string;
@@ -19,8 +19,12 @@ type PropTypes = {
 
 // The request ids a new guide claims on its first save, comma-separated as a
 // request card's link writes them.
+function claimedRequests(todos: string | undefined) {
+  return todos ? todos.split(",") : [];
+}
+
 export function toggleClaim(todos: string | undefined, id: string) {
-  const ids = todos ? todos.split(",") : [];
+  const ids = claimedRequests(todos);
   const next = ids.includes(id)
     ? ids.filter((claimed) => claimed !== id)
     : [...ids, id];
@@ -44,7 +48,7 @@ export const TitleMatches = ({ title, canClaim }: PropTypes) => {
     from: "/contribute",
     select: (search) => search.todos,
   });
-  const claimed = todos ? todos.split(",") : [];
+  const claimed = claimedRequests(todos);
 
   useEffect(() => {
     if (text.length < TITLE_MATCH_MIN_LENGTH) return;

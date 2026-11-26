@@ -148,10 +148,13 @@ type TypesenseSearchResult = {
 // passing filter_by/sort_by/facet_by through untouched so the endpoint keeps
 // up with Typesense features instead of allowlisting them one by one. The
 // expressions apply to every requested collection, so callers should only
-// combine collections with the fields they filter/sort on.
+// combine collections with the fields they filter/sort on. `queryBy` lets a
+// caller inside the API search fewer fields than the registry names; the
+// public /search endpoint never passes it.
 export async function searchCollections(
   env: Bindings,
-  input: SearchQueryInput
+  input: SearchQueryInput,
+  { queryBy }: { queryBy?: string } = {}
 ) {
   const unknown = input.collections.filter((c) => !SEARCH_COLLECTIONS[c]);
   if (unknown.length > 0)
@@ -160,7 +163,7 @@ export async function searchCollections(
   const searches = input.collections.map((collection) => ({
     collection,
     q: input.q,
-    query_by: SEARCH_COLLECTIONS[collection].queryBy,
+    query_by: queryBy ?? SEARCH_COLLECTIONS[collection].queryBy,
     page: input.page,
     per_page: input.per_page,
     ...(input.filter_by && { filter_by: input.filter_by }),

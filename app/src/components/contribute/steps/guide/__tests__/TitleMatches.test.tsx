@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import type { TitleMatches as Matches } from "@bluelearn/schemas";
 
 import {
-  TITLE_MATCH_DELAY_MS,
   TitleMatches,
   toggleClaim,
 } from "@/components/contribute/steps/guide/TitleMatches";
@@ -83,7 +82,7 @@ const settle = () =>
     await vi.advanceTimersByTimeAsync(0);
   });
 
-const waitOut = (ms = TITLE_MATCH_DELAY_MS) =>
+const waitOut = (ms = 400) =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
   });
@@ -116,38 +115,45 @@ describe("TitleMatches", () => {
     expect(questions).toHaveLength(0);
 
     rerender(<TitleMatches title="Bina" canClaim />);
-    await waitOut(TITLE_MATCH_DELAY_MS - 1);
+    await waitOut(399);
     rerender(<TitleMatches title="Binar" canClaim />);
-    await waitOut(TITLE_MATCH_DELAY_MS - 1);
+    await waitOut(399);
     expect(questions).toHaveLength(0);
 
     await waitOut(1);
     expect(questions.map((question) => question.title)).toEqual(["Binar"]);
   });
 
-  it("stays empty while it waits, when it fails and when nothing matches", async () => {
+  it("hides an answer once the title changes, and stays empty while it waits, when it fails and when nothing matches", async () => {
     const { container, rerender } = render(
       <TitleMatches title="Binary Search" canClaim />
     );
     await waitOut();
-    expect(questions).toHaveLength(1);
+    questions[0].answer(Response.json(binarySearch));
+    await settle();
+    expect(container.textContent).toContain("Binary Search");
+
+    rerender(<TitleMatches title="Binary Search Trees" canClaim />);
+    expect(container.innerHTML).toBe("");
+    await waitOut();
+    expect(questions).toHaveLength(2);
     expect(container.innerHTML).toBe("");
 
-    questions[0].answer(
+    questions[1].answer(
       Response.json({ error: "Search failed" }, { status: 500 })
     );
     await settle();
     expect(container.innerHTML).toBe("");
 
-    rerender(<TitleMatches title="Binary Search Trees" canClaim />);
+    rerender(<TitleMatches title="Loop invariants" canClaim />);
     await waitOut();
-    questions[1].answer(Response.json({ guides: [], requests: [] }));
+    questions[2].answer(Response.json({ guides: [], requests: [] }));
     await settle();
     expect(container.innerHTML).toBe("");
 
     rerender(<TitleMatches title="Binary Search" canClaim />);
     await waitOut();
-    questions[2].answer(Response.json(binarySearch));
+    questions[3].answer(Response.json(binarySearch));
     await settle();
     const line = container.querySelector("[aria-live]");
     expect(line?.getAttribute("aria-live")).toBe("polite");

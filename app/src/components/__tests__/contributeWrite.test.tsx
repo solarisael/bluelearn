@@ -370,6 +370,19 @@ describe("A guide someone asked for, under the title", () => {
     });
   });
 
+  it("is no longer offered once the guide is saved", async () => {
+    await typeMatchingTitle();
+    saveDraft();
+    await createdGuide();
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Write it for them" })
+      ).toBeNull()
+    );
+    expect(screen.getByText(/someone asked for/i)).toBeTruthy();
+  });
+
   it("leaves the Write step as it was when nothing matches", async () => {
     titleMatches = { guides: [], requests: [] };
     renderContribute({});

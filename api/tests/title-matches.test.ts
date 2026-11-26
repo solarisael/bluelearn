@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient } from "@supabase/supabase-js";
+import { guideTitleSchema } from "@bluelearn/schemas";
 import app from "../src/index";
 import type { Database } from "../src/database.types";
 import {
@@ -23,46 +24,35 @@ const anon = createClient<Database>(
 // A word no other row carries, so each test meets only its own rows.
 const word = () => `w${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
 
-// A hit as the search engine answers it: the document, and the words it
-// matched in each field.
-const hit = (id: string, title: string, field = "title", matched = title) => ({
-  document: { id, title },
-  highlights: [{ field, matched_tokens: matched.split(" ") }],
-});
+// A hit as the search engine answers it.
+const hit = (id: string, title: string) => ({ document: { id, title } });
 
 describe("titlesMatch", () => {
   it.each([
-    // typed, existing, words the engine matched (none: both read exactly)
-    ["Search", "Binary Search", undefined, false],
-    ["Search", "Binary Search", ["Search"], false],
-    ["Binary Search", "Binary Search", undefined, true],
-    ["Binary Search", "Binary Search Trees", undefined, true],
-    ["Binary search explained", "Binary Search", undefined, true],
-    ["How to bake bread", "Introduction to Machine Learning", ["to"], false],
-    [
-      "Introduction to Zebra Knitting",
-      "Introduction to Programming",
-      ["Introduction", "to"],
-      false,
-    ],
-    ["Binery Serch", "Binary Search", ["Binary", "Search"], true],
-    ["Binary sorted", "Binary Search", ["Binary"], false],
-    ["binary sea", "Binary Search", ["Binary", "Sea"], true],
-    ["How to", "How to Calculate Probability", ["How", "to"], false],
-    ["Binary Search", "How to", undefined, false],
-    ["Loop invariant", "Loop invariants", undefined, false],
-    [
-      "Newton's LAWS",
-      "How to Apply Newton's Laws in Mechanics",
-      undefined,
-      true,
-    ],
-  ] as const)(
-    "%s → %s (engine: %j) is %s",
-    (typed, existing, matched, expected) => {
-      expect(titlesMatch(typed, existing, matched)).toBe(expected);
-    }
-  );
+    // typed, existing
+    ["Search", "Binary Search", false],
+    ["Serch", "Binary Search", false],
+    ["Binary Search", "Binary Search", true],
+    ["Binary Search", "Binary Search Trees", true],
+    ["Binary search explained", "Binary Search", true],
+    ["How to bake bread", "Introduction to Machine Learning", false],
+    ["Introduction to Zebra Knitting", "Introduction to Programming", false],
+    ["Binery Serch", "Binary Search", true],
+    ["Bianry Search", "Binary Search", true],
+    ["Bxnxry Search", "Binary Search", false],
+    ["Recrsoin basics", "Recursion basics", true],
+    ["Binary sorted", "Binary Search", false],
+    ["binary sea", "Binary Search", true],
+    ["binary se", "Binary Search", false],
+    ["How to", "How to Calculate Probability", false],
+    ["Binary Search", "How to", false],
+    ["Loop invariant", "Loop invariants", true],
+    ["Loop invarients", "Loop invariants", true],
+    ["Newton's LAWS", "How to Apply Newton's Laws in Mechanics", true],
+    ["graph qqq", "Graph theory graphs", false],
+  ] as const)("%s → %s is %s", (typed, existing, expected) => {
+    expect(titlesMatch(typed, existing)).toBe(expected);
+  });
 });
 
 describe("open requests matched by title", () => {
@@ -159,6 +149,22 @@ describe("open requests matched by title", () => {
       requests.slice(0, 3).map((request) => request.id)
     );
   });
+
+  it("forgives a typing slip as the search engine does", async () => {
+    const tag = word();
+    const request = await insert("requests", {
+      dependent_guide_base_id: null,
+      title: `Loop ${tag} invariants`,
+      summary: "Reason about each iteration.",
+      status: "open",
+    });
+
+    const slipped = await findRequestMatches(anon, `Loop ${tag} invarients`);
+    const otherWord = await findRequestMatches(anon, `Loop ${tag} variables`);
+
+    expect(slipped.map((match) => match.id)).toEqual([request.id]);
+    expect(otherWord.map((match) => match.id)).not.toContain(request.id);
+  });
 });
 
 describe("published guides among the search hits", () => {
@@ -195,43 +201,140 @@ describe("published guides among the search hits", () => {
     ]);
   });
 
-  it("drops a published guide the engine matched outside its title", async () => {
+  it("drops a hit whose title the typed one does not name", async () => {
     const tag = word();
     const title = `Heap ${tag} sort`;
-    const inTitle = await createPublishedGuide({ title });
-    const inSummary = await createPublishedGuide({
+    const named = await createPublishedGuide({ title });
+    const unnamed = await createPublishedGuide({
       title: `Priority ${tag} queues`,
-      summary: title,
     });
 
     const matches = await publishedGuideMatches(anon, title, [
-      hit(inSummary.base.id, `Priority ${tag} queues`, "summary", title),
-      hit(inTitle.base.id, title),
+      hit(unnamed.base.id, `Priority ${tag} queues`),
+      hit(named.base.id, title),
     ]);
 
-    expect(matches.map((match) => match.slug)).toEqual([inTitle.base.slug]);
+    expect(matches.map((match) => match.slug)).toEqual([named.base.slug]);
+  });
+
+  it("answers at most three, in search order", async () => {
+    const tag = word();
+    const guides = [];
+    for (const n of [1, 2, 3, 4]) {
+      guides.push(await createPublishedGuide({ title: `Tries ${tag} ${n}` }));
+    }
+
+    const matches = await publishedGuideMatches(
+      anon,
+      `Tries ${tag}`,
+      guides.map((guide, n) => hit(guide.base.id, `Tries ${tag} ${n + 1}`))
+    );
+
+    expect(matches.map((match) => match.slug)).toEqual(
+      guides.slice(0, 3).map((guide) => guide.base.slug)
+    );
   });
 });
 
 describe("GET /contribute/title-matches", () => {
-  it("answers a title under four characters with empty lists", async () => {
-    const res = await app.request(
-      "/contribute/title-matches?title=%20abc%20",
+  // The search engine at the network seam: every search it is sent, and the
+  // hits it answers each with.
+  const engine = `${env.TYPESENSE_PROTOCOL}://${env.TYPESENSE_HOST}:${env.TYPESENSE_PORT}`;
+  let searches: Array<Record<string, unknown>> = [];
+  let hits: Array<{ document: Record<string, unknown> }> = [];
+
+  beforeEach(() => {
+    searches = [];
+    hits = [];
+    const network = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).startsWith(engine)) return network(input, init);
+
+      const body = JSON.parse(String(init?.body)) as {
+        searches: Array<Record<string, unknown>>;
+      };
+      searches.push(...body.searches);
+      return Promise.resolve(
+        Response.json({
+          results: body.searches.map(() => ({
+            found: hits.length,
+            page: 1,
+            hits,
+          })),
+        })
+      );
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const ask = (title?: string) =>
+    app.request(
+      title === undefined
+        ? "/contribute/title-matches"
+        : `/contribute/title-matches?${new URLSearchParams({ title })}`,
       { headers: { "CF-Connecting-IP": clientIp() } },
       env
     );
+
+  it("asks the search engine about guide titles alone", async () => {
+    const title = `Heap ${word()} sort`;
+    const guide = await createPublishedGuide({
+      title,
+      summary: "Sift down.",
+      variantSlug: "original",
+    });
+    hits = [{ document: { id: guide.base.id, title } }];
+
+    const res = await ask(title);
 
     expect(res.status).toBe(200);
     await expectToMatchSpec(res, "GET", "/contribute/title-matches");
-    expect(await res.json()).toEqual({ guides: [], requests: [] });
+    expect(searches).toEqual([
+      expect.objectContaining({
+        collection: "guides",
+        q: title,
+        query_by: "title",
+      }),
+    ]);
+    expect(await res.json()).toEqual({
+      guides: [
+        {
+          slug: guide.base.slug,
+          variant_slug: "original",
+          title,
+          summary: "Sift down.",
+        },
+      ],
+      requests: [],
+    });
+  });
+
+  it("answers a title under four characters with empty lists, without asking the search engine", async () => {
+    const short = await ask(" abc ");
+
+    expect(short.status).toBe(200);
+    await expectToMatchSpec(short, "GET", "/contribute/title-matches");
+    expect(await short.json()).toEqual({ guides: [], requests: [] });
+    expect(searches).toHaveLength(0);
+
+    const long = await ask(" abcd ");
+
+    expect(long.status).toBe(200);
+    expect(searches.map((search) => search.q)).toEqual(["abcd"]);
+  });
+
+  it("takes a title as long as a guide's may be, and no longer", async () => {
+    const longest = guideTitleSchema.maxLength!;
+
+    expect((await ask("a".repeat(longest))).status).toBe(200);
+    expect((await ask("a".repeat(longest + 1))).status).toBe(400);
   });
 
   it("400s without a title", async () => {
-    const res = await app.request(
-      "/contribute/title-matches",
-      { headers: { "CF-Connecting-IP": clientIp() } },
-      env
-    );
+    const res = await ask();
 
     expect(res.status).toBe(400);
     await expectToMatchSpec(res, "GET", "/contribute/title-matches");
