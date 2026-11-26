@@ -113,6 +113,11 @@ vi.mock("@/lib/api/guides", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   listGuides: () => Promise.resolve([]),
 }));
+// jsdom has no matchMedia, which the read-first map asks for the screen width;
+// its own tests cover it.
+vi.mock("@/components/graph/GuidePlaceMap", () => ({
+  GuidePlaceMap: () => null,
+}));
 
 // The rich editor needs a real browser; this stand-in keeps the text.
 vi.mock("@/components/contribute/editor/Editor", () => ({

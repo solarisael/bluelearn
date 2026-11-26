@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   Controls,
   Panel,
@@ -14,6 +14,7 @@ import { useGraphLayout } from "@/lib/useGraphLayout";
 import { useGraphDirection } from "@/lib/graphDirection";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/lib/themeProvider";
+import { cn } from "@/lib/utils";
 import "@xyflow/react/dist/style.css";
 
 const NODE_WIDTH = 320;
@@ -39,6 +40,11 @@ type GuideGraphProps = {
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   showFitView?: boolean;
+  // Merged onto the wrapper. A graph in a box under 500px tall passes min-h-0.
+  className?: string;
+  // What a screen reader hears for the arrow between two slugs. Without it,
+  // xyflow reads "Edge from <source> to <target>".
+  edgeLabel?: (source: string, target: string) => string;
 };
 
 // Changes whenever a card moves or xyflow measures a new size along either
@@ -74,6 +80,8 @@ function Graph({
   isFullscreen,
   onToggleFullscreen,
   showFitView = true,
+  className,
+  edgeLabel,
 }: GuideGraphProps) {
   const direction = useGraphDirection();
   const { nodes, edges, onNodesChange, onEdgesChange, isLayoutSettled } =
@@ -87,6 +95,14 @@ function Graph({
       ...SPACING[direction],
       getNodeState,
     });
+
+  const labelledEdges = useMemo(
+    () =>
+      edgeLabel
+        ? edges.map((e) => ({ ...e, ariaLabel: edgeLabel(e.source, e.target) }))
+        : edges,
+    [edges, edgeLabel]
+  );
 
   const handleNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
@@ -132,14 +148,16 @@ function Graph({
 
   return (
     <div
-      className={`relative h-full min-h-[500px] w-full transition-opacity duration-150 ${
-        refitKey ? "opacity-100" : "opacity-0"
-      }`}
+      className={cn(
+        "relative h-full min-h-[500px] w-full transition-opacity duration-150",
+        refitKey ? "opacity-100" : "opacity-0",
+        className
+      )}
     >
       <ReactFlow
         key={targetSlug}
         nodes={nodes}
-        edges={edges}
+        edges={labelledEdges}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeClick={handleNodeClick}

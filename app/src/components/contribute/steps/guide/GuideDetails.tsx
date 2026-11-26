@@ -21,6 +21,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Separator } from "@/components/ui/separator";
 import { DisclaimersField } from "@/components/contribute/DisclaimersField";
 import { ReadFirstField } from "@/components/contribute/steps/guide/ReadFirstField";
+import { GuidePlaceMap } from "@/components/graph/GuidePlaceMap";
 import { cn } from "@/lib/utils";
 
 type SubjectOption = {
@@ -308,6 +309,23 @@ export const GuideDetails = ({
               requests={guideContData.requests}
               onChange={onGuideChange}
               guides={guides}
+            />
+
+            <GuidePlaceMap
+              title={guideContData.title}
+              readFirst={guideContData.prereqs.map((slug) => ({
+                slug,
+                title:
+                  guides.find((guide) => guide.slug === slug)?.title ?? slug,
+              }))}
+              missing={guideContData.requests}
+              onRemove={(slug) =>
+                onGuideChange({
+                  prereqs: guideContData.prereqs.filter(
+                    (prereq) => prereq !== slug
+                  ),
+                })
+              }
             />
 
             <div className="space-y-1">
