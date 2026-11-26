@@ -117,6 +117,18 @@ vi.mock("@/lib/api/guides", async (importOriginal) => ({
 vi.mock("@/components/graph/GuidePlaceMap", () => ({
   GuidePlaceMap: () => null,
 }));
+// jsdom has no matchMedia; the draft rail asks it whether the screen is wide.
+beforeEach(() => {
+  vi.stubGlobal(
+    "matchMedia",
+    () =>
+      ({
+        matches: true,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList
+  );
+});
 
 // The rich editor needs a real browser; this stand-in keeps the text.
 vi.mock("@/components/contribute/editor/Editor", () => ({

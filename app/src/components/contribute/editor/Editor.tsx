@@ -33,12 +33,15 @@ type EditorProps = {
   value?: string;
   onChange?: (markdown: string) => void;
   onUploadImage?: (file: File) => Promise<string>;
+  // Read once, when the editor mounts; the caret lands after the last word.
+  autoFocus?: boolean;
 };
 
 export default function Editor({
   value,
   onChange,
   onUploadImage,
+  autoFocus,
 }: EditorProps) {
   const [initialMarkdown] = useState<string>(() => value ?? "");
   const [markdown, setMarkdown] = useState<string>(() => value ?? "");
@@ -223,6 +226,7 @@ export default function Editor({
             onChange={handleMarkdownChange}
             onBlur={handleBlur}
             contentEditableClassName="mdxeditor-content"
+            autoFocus={autoFocus && { defaultSelection: "rootEnd" }}
             placeholder="What will you teach the world today? Start typing here..."
             plugins={plugins}
             overlayContainer={overlayContainer}
