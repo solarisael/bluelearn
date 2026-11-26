@@ -5,8 +5,8 @@ import type {
 
 import { StepperActionHeader } from "@/components/contribute/StepperActionHeader";
 import { Content } from "@/components/contribute/steps/Content";
-import { CustomTabs } from "@/components/Tabs";
 import { GuideDetails } from "@/components/contribute/steps/guide/GuideDetails";
+import { GuideTitleField } from "@/components/contribute/steps/guide/GuideTitleField";
 import { EditorSidebar } from "@/components/sidebar/EditorSidebar";
 
 type SubjectOption = {
@@ -58,11 +58,12 @@ type PropTypes = {
   submitting?: boolean;
   isDirty?: boolean;
   isSynced?: boolean;
-  hideBackBtn?: boolean;
-
-  title?: string;
 };
 
+/**
+ * the two steps that fill in the active guide: Write (title and body), then
+ * Details (every other field). The guide rail stays beside both.
+ */
 export const GuideInfo = ({
   Stepper,
   type,
@@ -82,65 +83,83 @@ export const GuideInfo = ({
   submitting,
   isDirty,
   isSynced,
-  hideBackBtn,
-  title = "Guide Info",
 }: PropTypes) => {
-  const tabs = [
-    {
-      id: "details",
-      label: "Details",
-      content: (
-        <GuideDetails
-          type={type}
-          guideContData={guideContData}
-          onGuideChange={onGuideChange}
-          subjects={subjects}
-          guides={guideOptions}
-          hideBackBtn={hideBackBtn}
-          onSaveDraft={onSaveDraft}
-        />
-      ),
-    },
-    {
-      id: "content",
-      label: "Content",
-      content: (
-        <Content
-          key={activeGuideId}
-          body={body}
-          onBodyChange={onBodyChange}
-          onUploadImage={onUploadImage}
-        />
-      ),
-    },
-  ];
+  const rail = (
+    <EditorSidebar
+      guides={guides}
+      activeGuideId={activeGuideId}
+      onSelectGuide={onSelectGuide}
+      onAddGuide={onAddGuide}
+      onDeleteGuide={onDeleteGuide}
+    />
+  );
+
+  const titled = guideContData.title.trim() !== "";
 
   return (
-    <Stepper.Content step="guide-info">
-      <StepperActionHeader
-        title={title}
-        Stepper={Stepper}
-        type={type}
-        hideBackBtn={hideBackBtn}
-        onSaveDraft={onSaveDraft}
-        submitting={submitting}
-        isDirty={isDirty}
-        isSynced={isSynced}
-      />
-
-      <div className="flex min-h-0 flex-1">
-        <EditorSidebar
-          guides={guides}
-          activeGuideId={activeGuideId}
-          onSelectGuide={onSelectGuide}
-          onAddGuide={onAddGuide}
-          onDeleteGuide={onDeleteGuide}
+    <>
+      <Stepper.Content step="guide-info">
+        <StepperActionHeader
+          title="Write"
+          Stepper={Stepper}
+          type={type}
+          hideBackBtn
+          onSaveDraft={onSaveDraft}
+          submitting={submitting}
+          isDirty={isDirty}
+          isSynced={isSynced}
         />
 
-        <div className="min-h-[calc(100vh-65px)] min-w-0 flex-1 pt-4 md:border-l md:pl-5">
-          <CustomTabs tabs={tabs} />
+        <div className="flex min-h-0 flex-1">
+          {rail}
+
+          {/* keyed so each guide opens with its own body and cursor */}
+          <div
+            key={activeGuideId}
+            className="flex min-h-[calc(100vh-65px)] min-w-0 flex-1 flex-col gap-5 pt-4 text-xs/relaxed md:border-l md:pl-5"
+          >
+            <GuideTitleField
+              title={guideContData.title}
+              onTitleChange={(title) => onGuideChange({ title })}
+              autoFocus={!titled}
+            />
+
+            <Content
+              body={body}
+              onBodyChange={onBodyChange}
+              onUploadImage={onUploadImage}
+              autoFocus={titled}
+            />
+          </div>
         </div>
-      </div>
-    </Stepper.Content>
+      </Stepper.Content>
+
+      <Stepper.Content step="guide-details">
+        <StepperActionHeader
+          title="Details"
+          Stepper={Stepper}
+          type={type}
+          onSaveDraft={onSaveDraft}
+          submitting={submitting}
+          isDirty={isDirty}
+          isSynced={isSynced}
+        />
+
+        <div className="flex min-h-0 flex-1">
+          {rail}
+
+          <div className="min-h-[calc(100vh-65px)] min-w-0 flex-1 pt-4 text-xs/relaxed md:border-l md:pl-5">
+            <GuideDetails
+              type={type}
+              guideContData={guideContData}
+              onGuideChange={onGuideChange}
+              subjects={subjects}
+              guides={guideOptions}
+              onSaveDraft={onSaveDraft}
+            />
+          </div>
+        </div>
+      </Stepper.Content>
+    </>
   );
 };

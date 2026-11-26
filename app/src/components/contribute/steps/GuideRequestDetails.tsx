@@ -76,6 +76,7 @@ export const GuideRequestDetails = ({ Stepper, onSubmitted }: PropTypes) => {
         title="Guide Request Details"
         Stepper={Stepper}
         type="guide-request"
+        hideBackBtn
         hideGuidelines
         onPublish={submitRequest}
         publishLabel="Submit Request"

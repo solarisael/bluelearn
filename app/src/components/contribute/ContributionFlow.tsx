@@ -15,7 +15,6 @@ import type {
 
 import { MobileStepProgress } from "@/components/contribute/MobileStepProgress";
 
-import { SelectType } from "@/components/contribute/steps/SelectType";
 import { GuideInfo } from "@/components/contribute/steps/guide/GuideInfo";
 import { PreviewGuide } from "@/components/contribute/steps/guide/PreviewGuide";
 
@@ -36,7 +35,7 @@ import {
   listGuides,
 } from "@/lib/api/guides";
 import { listSubjects } from "@/lib/api/subjects";
-import { flows, typeStep } from "@/lib/contributionFlow";
+import { flows } from "@/lib/contributionFlow";
 import { uploadMedia } from "@/lib/api/media";
 import {
   getRevision,
@@ -260,8 +259,18 @@ export default function ContributionFlow({
   slug,
 }: PropTypes) {
   const [guideContData, setGuideContData] = useState<Array<MultiGuide>>(() => {
-    if (draftId || todoTitle) {
+    if (draftId) {
       return [createMultiGuide()];
+    }
+
+    if (todoTitle) {
+      return [
+        {
+          ...createMultiGuide(),
+          title: todoTitle,
+          summary: todoSummary ?? "",
+        },
+      ];
     }
 
     const storedGuides = getStoredDraftsByType("guide");
@@ -343,29 +352,19 @@ export default function ContributionFlow({
       return storedObjectives[0]?.data ?? createObjectiveContData();
     });
 
-  const skipTypeStep = !!editSlug || !!draftId;
-
-  const StepperInstance = useMemo(() => {
-    if (!type) {
-      return defineStepper(typeStep);
-    }
-
-    if (skipTypeStep) {
-      return defineStepper(flows[type]);
-    }
-
-    return defineStepper([...typeStep, ...flows[type]]);
-  }, [type, skipTypeStep]);
+  // A resumed draft has no type until its revision loads. Inner draws nothing
+  // until then, so the guide road only holds the stepper's place.
+  const StepperInstance = useMemo(
+    () => defineStepper(flows[type ?? "guide"]),
+    [type]
+  );
 
   const { Stepper } = StepperInstance;
 
-  const initialStep = useMemo(() => {
-    if (!type) {
-      return "type";
-    }
-
-    return StepperInstance.parseStep(step) ?? flows[type][0].id;
-  }, [type, step, StepperInstance]);
+  const initialStep = useMemo(
+    () => StepperInstance.parseStep(step) ?? flows[type ?? "guide"][0].id,
+    [type, step, StepperInstance]
+  );
 
   const [currentStep, setCurrentStep] = useState<string>(initialStep);
 
@@ -389,7 +388,6 @@ export default function ContributionFlow({
           stepper={stepper}
           type={type}
           setType={setType}
-          skipTypeStep={skipTypeStep}
           activeStep={currentStep}
           step={step}
           onPublished={onPublished}
@@ -397,8 +395,6 @@ export default function ContributionFlow({
           draftKind={draftKind}
           sourceRevisionId={sourceRevisionId}
           editSlug={editSlug}
-          todoTitle={todoTitle}
-          todoSummary={todoSummary}
           todoIds={todoIds}
           guideContData={guideContData}
           setGuideContData={setGuideContData}
@@ -421,7 +417,6 @@ function Inner({
   stepper,
   type,
   setType,
-  skipTypeStep,
   activeStep,
   step,
   onPublished,
@@ -429,8 +424,6 @@ function Inner({
   draftKind,
   sourceRevisionId,
   editSlug,
-  todoTitle,
-  todoSummary,
   todoIds,
   activeGuideId,
   setActiveGuideId,
@@ -447,7 +440,6 @@ function Inner({
   stepper: any;
   type: ContributionType | null;
   setType: (value: ContributionType) => void;
-  skipTypeStep: boolean;
   activeStep: string;
   step?: string;
   onPublished?: () => void;
@@ -455,8 +447,6 @@ function Inner({
   draftKind?: "guide" | "objective";
   sourceRevisionId?: string;
   editSlug?: string;
-  todoTitle?: string;
-  todoSummary?: string;
   todoIds: Array<string>;
 
   activeGuideId: string;
@@ -527,17 +517,6 @@ function Inner({
       ...prev,
       ...update,
     }));
-  };
-
-  const pickType = (value: ContributionType) => {
-    if (type === value) {
-      return;
-    }
-
-    setType(value);
-
-    const firstStep = flows[value][0].id;
-    requestAnimationFrame(() => stepper.goTo(firstStep));
   };
 
   // revisionId fetched to the database - stored on EACH guide draft
@@ -623,55 +602,6 @@ function Inner({
     } as never);
   };
 
-  const visibleSteps = useMemo(() => {
-    if (!type) {
-      return typeStep;
-    }
-
-    if (skipTypeStep) {
-      return flows[type];
-    }
-
-    return [...typeStep, ...flows[type]];
-  }, [type, skipTypeStep]);
-
-  // seeding
-  const seededRef = useRef(false);
-
-  useEffect(() => {
-    if (!todoTitle || seededRef.current) {
-      return;
-    }
-
-    seededRef.current = true;
-
-    setGuideContData((prev) =>
-      prev.map((guide) =>
-        guide.localDraftId === activeGuideId
-          ? {
-              ...guide,
-              title: todoTitle,
-              summary: todoSummary ?? guide.summary,
-            }
-          : guide
-      )
-    );
-
-    setType("guide");
-  }, [todoTitle, todoSummary, activeGuideId, setType]);
-
-  useEffect(() => {
-    if (!todoTitle || !seededRef.current || type !== "guide") {
-      return;
-    }
-
-    const frame = requestAnimationFrame(() => {
-      stepper.goTo("guide-info");
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }, [todoTitle, type, stepper]);
-
   // resume server draft
   const loadedDraftIdRef = useRef<string | null>(null);
 
@@ -700,8 +630,7 @@ function Inner({
           setType("objective");
           setAutosaveReady(true);
 
-          const targetStep =
-            step && step !== "type" ? step : "objective-details";
+          const targetStep = step ?? "objective-details";
           requestAnimationFrame(() => stepper.goTo(targetStep));
         })
         .catch(() => {
@@ -793,7 +722,7 @@ function Inner({
 
         requestAnimationFrame(() =>
           stepper.goTo(
-            step ?? (data.is_variant ? "variant-details" : "guide-info")
+            step ?? (data.is_variant ? "variant-info" : "guide-info")
           )
         );
       })
@@ -1369,13 +1298,13 @@ function Inner({
     }
   };
 
-  if (skipTypeStep && !type) {
+  if (!type) {
     return null;
   }
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-6 pb-20 sm:pb-0">
-      <MobileStepProgress steps={visibleSteps} activeStep={activeStep} />
+      <MobileStepProgress steps={flows[type]} activeStep={activeStep} />
 
       <Stepper.List className="hidden w-full items-center justify-center text-sm sm:flex">
         <Stepper.Items>
@@ -1400,10 +1329,6 @@ function Inner({
       </Stepper.List>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {!skipTypeStep && (
-          <SelectType pickType={pickType} type={type} Stepper={Stepper} />
-        )}
-
         <GuideInfo
           Stepper={Stepper}
           type={type}
@@ -1425,7 +1350,6 @@ function Inner({
             }
           }}
           onUploadImage={uploadGuideImage}
-          hideBackBtn={skipTypeStep}
           onSaveDraft={saveDraft}
           submitting={submitting}
           isDirty={isDirty}
@@ -1457,7 +1381,7 @@ function Inner({
           subjects={subjectOptions}
           body={variantContData.body}
           onBodyChange={(body) => updateActiveVariant({ body })}
-          hideBackBtn={skipTypeStep}
+          hideBackBtn
           onSaveDraft={saveDraft}
           submitting={submitting}
           isDirty={isDirty}
@@ -1483,7 +1407,7 @@ function Inner({
           subjects={subjectOptions}
           showChangeSummary={showChangeSummary}
           invalidFields={invalidObjectiveFields}
-          hideBackBtn={skipTypeStep}
+          hideBackBtn
           onSaveDraft={saveDraft}
           submitting={submitting}
           isDirty={isDirty}

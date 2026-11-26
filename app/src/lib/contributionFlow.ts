@@ -1,10 +1,10 @@
-// type step always exists
-export const typeStep = [{ id: "type", title: "Contribution Type" }] as const;
-
 // flow definitions
 export const flows = {
   guide: [
-    { id: "guide-info", title: "Guide Info" },
+    // Write keeps the old "guide-info" id, which SelectDraftModal and older
+    // URLs still write.
+    { id: "guide-info", title: "Write" },
+    { id: "guide-details", title: "Details" },
     { id: "preview-guide", title: "Preview" },
   ],
 

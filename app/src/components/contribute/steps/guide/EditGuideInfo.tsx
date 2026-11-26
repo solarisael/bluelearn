@@ -7,6 +7,7 @@ import { StepperActionHeader } from "@/components/contribute/StepperActionHeader
 import { Content } from "@/components/contribute/steps/Content";
 import { CustomTabs } from "@/components/Tabs";
 import { GuideDetails } from "@/components/contribute/steps/guide/GuideDetails";
+import { GuideTitleField } from "@/components/contribute/steps/guide/GuideTitleField";
 
 type SubjectOption = {
   id: string;
@@ -69,18 +70,24 @@ export const EditGuideInfo = ({
       id: "details",
       label: "Details",
       content: (
-        <GuideDetails
-          type={type}
-          guideContData={guideContData}
-          onGuideChange={onGuideChange}
-          subjects={subjects}
-          guides={guides}
-          hideBackBtn={hideBackBtn}
-          onSaveDraft={onSaveDraft}
-          showBaseFields={false}
-          changeSummary={changeSummary}
-          onChangeSummaryChange={onChangeSummaryChange}
-        />
+        <div className="flex flex-col gap-4">
+          <GuideTitleField
+            title={guideContData.title}
+            onTitleChange={(value) => onGuideChange({ title: value })}
+          />
+          <GuideDetails
+            type={type}
+            guideContData={guideContData}
+            onGuideChange={onGuideChange}
+            subjects={subjects}
+            guides={guides}
+            hideBackBtn={hideBackBtn}
+            onSaveDraft={onSaveDraft}
+            showBaseFields={false}
+            changeSummary={changeSummary}
+            onChangeSummaryChange={onChangeSummaryChange}
+          />
+        </div>
       ),
     },
     {

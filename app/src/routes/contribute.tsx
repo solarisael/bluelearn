@@ -8,6 +8,7 @@ import type { ContributionType } from "@/types/contributions";
 import ContributionFlow from "@/components/contribute/ContributionFlow";
 import { requireSession } from "@/lib/auth";
 import { useAuth, useSuspensionStatus } from "@/lib/authContext";
+import { flows } from "@/lib/contributionFlow";
 import { RejectionFeedback } from "@/components/review/RejectionFeedback";
 import { ErrorFallback } from "@/components/ErrorFallback";
 import { AccountStatusNotice } from "@/components/AccountStatusNotice";
@@ -26,23 +27,30 @@ export type ContributeSearch = {
   slug?: string;
 };
 
-// True when the URL itself asks for guide or variant authoring: a picked type,
-// a todo seed, or a resumed guide/variant draft.
+// The road the URL opens. Without a type, a bare draft id waits for its
+// revision to say guide or variant; anything else is the guide road.
+function typeFromSearch({
+  contributionType,
+  edit,
+  kind,
+  draft,
+}: ContributeSearch): ContributionType | null {
+  if (contributionType) return contributionType;
+  if (edit || kind === "objective") return "objective";
+
+  return draft ? null : "guide";
+}
+
+// True when the URL asks for guide or variant authoring: a todo seed, a
+// resumed guide/variant draft, or any road but objectives.
 // Objective drafts always ride with kind=objective (ActivityTable, ReviewSidebar),
 // so a bare draft id is a guide or variant.
-// Objective work and the blank type picker pass through.
+// Only objective work passes through.
 export function requestsGuideAuthoring(search: ContributeSearch) {
-  if (
-    search.contributionType === "guide" ||
-    search.contributionType === "variant" ||
-    search.contributionType === "guide-request"
-  ) {
-    return true;
-  }
-
   if (search.todoTitle || search.todos) return true;
+  if (search.draft && search.kind !== "objective") return true;
 
-  return !!search.draft && search.kind !== "objective";
+  return typeFromSearch(search) !== "objective";
 }
 
 export const Route = createFileRoute("/contribute")({
@@ -121,10 +129,10 @@ function RouteComponent() {
 }
 
 function ContributePage() {
+  const search = Route.useSearch();
   const {
     draft,
     kind,
-    contributionType,
     step,
     source,
     edit,
@@ -132,12 +140,11 @@ function ContributePage() {
     todoSummary,
     todos,
     slug,
-  } = Route.useSearch();
+  } = search;
   const navigate = useNavigate({ from: Route.fullPath });
   const router = useRouter();
 
-  const type =
-    contributionType ?? (edit || kind === "objective" ? "objective" : null);
+  const type = typeFromSearch(search);
 
   const handleTypeChange = (newType: ContributionType) => {
     navigate({
@@ -145,14 +152,7 @@ function ContributePage() {
         ...prev,
         contributionType: newType,
         // Set the initial step for the selected contribution type
-        step:
-          newType === "guide"
-            ? "guide-details"
-            : newType === "variant"
-              ? "variant-details"
-              : newType === "objective"
-                ? "objective-details"
-                : "guide-request-details",
+        step: flows[newType][0].id,
       }),
       replace: true,
     });
@@ -160,16 +160,7 @@ function ContributePage() {
 
   const handleStepChange = (newStep: string) => {
     navigate({
-      search: (prev) => ({
-        ...prev,
-        step: newStep === "type" ? undefined : newStep,
-        contributionType:
-          newStep === "type" ? undefined : prev.contributionType,
-        draft: newStep === "type" ? undefined : prev.draft,
-        kind: newStep === "type" ? undefined : prev.kind,
-        source: newStep === "type" ? undefined : prev.source,
-        edit: newStep === "type" ? undefined : prev.edit,
-      }),
+      search: (prev) => ({ ...prev, step: newStep }),
       replace: true,
     });
   };

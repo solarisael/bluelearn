@@ -72,6 +72,7 @@ export const VariantsModal = ({
         canAuthor && (
           <Link
             to="/contribute"
+            search={{ contributionType: "variant", slug }}
             className="btn-outline text-xs"
             onClick={() => onOpenChange(false)}
           >
