@@ -1,6 +1,11 @@
 import { defineStepper } from "@stepperize/react";
-import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import {
+  Link,
+  createFileRoute,
+  notFound,
+  useRouter,
+} from "@tanstack/react-router";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -25,6 +30,16 @@ import {
 import { requireSession } from "@/lib/auth";
 import { useSuspensionStatus } from "@/lib/authContext";
 import { AccountStatusNotice } from "@/components/AccountStatusNotice";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
 
 import { EditGuideInfo } from "@/components/contribute/steps/guide/EditGuideInfo";
 import { Submit } from "@/components/contribute/steps/Submit";
@@ -95,6 +110,7 @@ function RouteComponent() {
 
 function EditGuidePage() {
   const { variant, current, snapshot, draftId } = Route.useLoaderData();
+  const guideParams = Route.useParams();
 
   const { Stepper } = StepperInstance;
   const router = useRouter();
@@ -146,8 +162,10 @@ function EditGuidePage() {
   // whether there are edits since the last time the draft was saved
   const [isDirty, setIsDirty] = useState(false);
 
-  // must match one of the IDs
-  const [activeStep, setActiveStep] = useState("guide-details");
+  const [activeStep, setActiveStep] = useState<string>(editSteps[0].id);
+
+  // set once the revision is submitted; the page then shows its review state
+  const [reviewCaseId, setReviewCaseId] = useState<string | null>(null);
 
   const [subjectOptions, setSubjectOptions] = useState<
     Array<{ id: string; name: string }>
@@ -413,11 +431,12 @@ function EditGuidePage() {
 
       const id = await persistDraft();
 
-      await submitRevision(id);
+      const caseId = await submitRevision(id);
 
       await router.invalidate();
 
       setIsDirty(false);
+      setReviewCaseId(caseId);
 
       toast.success("Submitted for review");
     } catch (error) {
@@ -426,6 +445,36 @@ function EditGuidePage() {
       setSubmitting(false);
     }
   };
+
+  if (reviewCaseId) {
+    return (
+      <main className="container mx-auto p-4 pt-16">
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle className="data-label">Submitted for review</EmptyTitle>
+            <EmptyDescription className="data-value">
+              Your edit is in review.
+            </EmptyDescription>
+            <EmptyDescription>
+              Reviewers will check it before it goes live on the guide.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent className="flex-row flex-wrap justify-center">
+            <Button asChild variant="outline" size="lg" className="btn-outline">
+              <Link to="/guides/$slug/$variantSlug" params={guideParams}>
+                Back to the guide
+              </Link>
+            </Button>
+            <Button asChild size="lg" className="btn-pri">
+              <Link to="/review/$caseId" params={{ caseId: reviewCaseId }}>
+                View the review
+              </Link>
+            </Button>
+          </EmptyContent>
+        </Empty>
+      </main>
+    );
+  }
 
   return (
     <div className="mx-auto flex min-h-[max(calc(100vh-65px),750px)] w-full max-w-[1280px] flex-col bg-background">
@@ -438,6 +487,15 @@ function EditGuidePage() {
         >
           {() => (
             <>
+              <Link
+                to="/guides/$slug/$variantSlug"
+                params={guideParams}
+                className="mono-micro flex items-center gap-2 self-start text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to the guide
+              </Link>
+
               <MobileStepProgress steps={editSteps} activeStep={activeStep} />
 
               <Stepper.List className="hidden w-full items-center justify-center text-sm sm:flex">
@@ -487,11 +545,6 @@ function EditGuidePage() {
                 submitting={submitting}
                 isDirty={isDirty}
                 hideBackBtn
-                changeSummary={changeSummary}
-                onChangeSummaryChange={(value) => {
-                  setChangeSummary(value);
-                  setIsDirty(true);
-                }}
               />
 
               <Submit
@@ -504,7 +557,36 @@ function EditGuidePage() {
                 isDirty={isDirty}
                 title="Preview"
                 publishLabel="Submit Guide Revision"
-              />
+              >
+                <Field className="mt-4 mb-8 space-y-2">
+                  <div className="space-y-1">
+                    <FieldLabel
+                      htmlFor="change-summary"
+                      required
+                      className="font-mono text-[14px] tracking-[0.08em] uppercase"
+                    >
+                      Change Summary
+                    </FieldLabel>
+
+                    <FieldDescription className="text-xs">
+                      Briefly describe what this revision changes.
+                    </FieldDescription>
+                  </div>
+
+                  <Textarea
+                    id="change-summary"
+                    className="h-24"
+                    rows={3}
+                    maxLength={500}
+                    placeholder="Describe what changed."
+                    value={changeSummary}
+                    onChange={(e) => {
+                      setChangeSummary(e.target.value);
+                      setIsDirty(true);
+                    }}
+                  />
+                </Field>
+              </Submit>
             </>
           )}
         </Stepper.Root>

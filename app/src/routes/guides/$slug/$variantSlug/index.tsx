@@ -83,14 +83,6 @@ function RouteComponent() {
   };
 
   const guideMenuItems = [];
-  if (canAuthor) {
-    guideMenuItems.push({
-      label: "Edit Variant",
-      to: `/guides/${slug}/${variantSlug}/edit`,
-      icon: <Pencil className="h-4 w-4" />,
-    });
-  }
-
   if (canAuthor && !variant.is_official) {
     guideMenuItems.push({
       label: "Create Variant",
@@ -154,7 +146,24 @@ function RouteComponent() {
             </ul>
 
             {/* Actions */}
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {canAuthor && (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="btn-outline"
+                >
+                  <Link
+                    to="/guides/$slug/$variantSlug/edit"
+                    params={{ slug, variantSlug }}
+                  >
+                    <Pencil className="h-4 w-4" />
+                    Improve this guide
+                  </Link>
+                </Button>
+              )}
+
               <Button
                 variant="outline"
                 size="lg"
@@ -220,6 +229,7 @@ function RouteComponent() {
                       variant="ghost"
                       size="icon"
                       className="hidden h-9 w-9 cursor-pointer rounded-md md:inline-flex"
+                      aria-label="Guide options"
                     >
                       <Ellipsis className="h-4 w-4" />
                     </Button>

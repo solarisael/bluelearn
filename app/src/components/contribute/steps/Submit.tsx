@@ -1,5 +1,7 @@
 import "katex/dist/katex.min.css";
 
+import type { ReactNode } from "react";
+
 import type { GuideType } from "@/types/guides";
 
 import type { ReaderGuide } from "@/components/GuideReader";
@@ -16,6 +18,8 @@ type PropTypes = {
   isDirty?: boolean;
   title?: string;
   publishLabel?: string;
+  // rendered between the send action and the preview
+  children?: ReactNode;
 };
 
 export const Submit = ({
@@ -28,6 +32,7 @@ export const Submit = ({
   isDirty,
   title = "Preview",
   publishLabel = "Submit for Review",
+  children,
 }: PropTypes) => {
   return (
     <Stepper.Content step="submit">
@@ -40,6 +45,8 @@ export const Submit = ({
         isDirty={isDirty}
         publishLabel={publishLabel}
       />
+
+      {children}
 
       <GuideReader guide={guide} guideType={guideType} />
     </Stepper.Content>
