@@ -32,6 +32,7 @@ import { subjectsRouter } from "./routes/subjects";
 import { reviewsRouter } from "./routes/reviews";
 import { mediaRouter } from "./routes/media";
 import { searchRouter } from "./routes/search";
+import { guideProposalsRouter } from "./routes/proposals";
 import { dashboardRouter } from "./routes/dashboard";
 
 let specHandler: MiddlewareHandler<HonoEnv> | undefined;
@@ -63,6 +64,7 @@ const app = new Hono<HonoEnv>()
   .route("/reviews", reviewsRouter)
   .route("/media", mediaRouter)
   .route("/search", searchRouter)
+  .route("/guide-proposals", guideProposalsRouter)
   .route("/dashboard", dashboardRouter);
 
 // Services throw ServiceError to signal HTTP-meaningful failures; map them to
