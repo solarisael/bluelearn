@@ -26,9 +26,10 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export function RegisterForm({
+  redirect,
   className,
   ...props
-}: React.ComponentProps<"div">) {
+}: React.ComponentProps<"div"> & { redirect?: string }) {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -62,7 +63,7 @@ export function RegisterForm({
       return;
     }
 
-    const { data, error } = await signUp(email, password, username);
+    const { data, error } = await signUp(email, password, username, redirect);
 
     setSubmitting(false);
     if (error) {
@@ -71,7 +72,10 @@ export function RegisterForm({
     }
 
     if (!data.session)
-      navigate({ to: "/verify-email", search: { email, sent: true } });
+      navigate({
+        to: "/verify-email",
+        search: { email, sent: true, redirect },
+      });
   }
 
   return (
@@ -265,6 +269,7 @@ export function RegisterForm({
                   Already have an account?{" "}
                   <Link
                     to="/login"
+                    search={{ redirect }}
                     className="font-medium text-foreground transition-colors hover:underline"
                   >
                     Sign in

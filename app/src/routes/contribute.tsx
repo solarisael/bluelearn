@@ -53,6 +53,12 @@ export function requestsGuideAuthoring(search: ContributeSearch) {
   return typeFromSearch(search) !== "objective";
 }
 
+// A writer may start a guide before she has an account and sign in when she
+// sends it. A server draft and the other roads need a session first.
+function opensWithoutSession(search: ContributeSearch) {
+  return !search.draft && typeFromSearch(search) === "guide";
+}
+
 export const Route = createFileRoute("/contribute")({
   head: () => ({
     // The form is client-only and can redirect to login before it loads.
@@ -64,7 +70,11 @@ export const Route = createFileRoute("/contribute")({
         ),
   }),
   ssr: false,
-  beforeLoad: requireSession,
+  beforeLoad: async (ctx) => {
+    if (opensWithoutSession(ctx.search)) return;
+
+    await requireSession(ctx);
+  },
   validateSearch: (search: Record<string, unknown>): ContributeSearch => {
     const draft = typeof search.draft === "string" ? search.draft : undefined;
     const kind =
@@ -143,6 +153,7 @@ function ContributePage() {
   } = search;
   const navigate = useNavigate({ from: Route.fullPath });
   const router = useRouter();
+  const { session } = useAuth();
 
   const type = typeFromSearch(search);
 
@@ -178,6 +189,21 @@ function ContributePage() {
     navigate({ search: {}, replace: true });
   };
 
+  // The way back from signing in leaves out the request seed: it would start a
+  // fresh guide over the one she wrote, which this browser already keeps.
+  const signIn = () => {
+    const { pathname, searchStr } = router.state.location;
+    const back = new URLSearchParams(searchStr);
+    back.delete("todoTitle");
+    back.delete("todoSummary");
+    const query = back.toString();
+
+    navigate({
+      to: "/login",
+      search: { redirect: `${pathname}${query && `?${query}`}` },
+    });
+  };
+
   // resumed drafts so the todo already carries claims in the database
   // params only apply to a fresh start
   const todoIds = draft || !todos ? [] : todos.split(",");
@@ -200,6 +226,7 @@ function ContributePage() {
             todoSummary={draft ? undefined : todoSummary}
             todoIds={todoIds}
             slug={slug}
+            onSignIn={session ? undefined : signIn}
           />
         </div>
         {draft && <RejectionFeedback draftId={draft} />}

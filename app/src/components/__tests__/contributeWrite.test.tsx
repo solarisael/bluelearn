@@ -48,6 +48,9 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/lib/auth", () => ({ requireSession: vi.fn() }));
 vi.mock("@/lib/authContext", () => ({
   useAuth: () => ({
+    // These writers are signed in; without a session the page keeps the draft
+    // in the browser and sends nothing.
+    session: { access_token: "writer-token" },
     roles: authState.roles,
     currentProfile: { is_suspended: authState.status === "suspended" },
     refreshIdentity: vi.fn(),
@@ -119,7 +122,8 @@ const renderContribute = (search: ContributeSearch) => {
 };
 
 const titleField = () => screen.getByLabelText(/^title/i);
-const editorSurface = () => screen.findByRole("textbox", { name: "Guide body" });
+const editorSurface = () =>
+  screen.findByRole("textbox", { name: "Guide body" });
 
 const saveDraft = () =>
   fireEvent.click(
@@ -128,9 +132,7 @@ const saveDraft = () =>
 
 const createdGuide = async () => {
   await waitFor(() =>
-    expect(sent.filter((request) => request.method === "POST")).toHaveLength(
-      1
-    )
+    expect(sent.filter((request) => request.method === "POST")).toHaveLength(1)
   );
 
   const [request] = sent.filter((r) => r.method === "POST");
