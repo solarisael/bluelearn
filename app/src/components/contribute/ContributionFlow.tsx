@@ -82,6 +82,9 @@ type PropTypes = {
   todoSummary?: string;
   todoIds: Array<string>;
   slug?: string;
+  // Set when the writer has no session: her work stays in this browser until
+  // she signs in through this.
+  onSignIn?: () => void;
 };
 
 type MultiGuide = GuideContribution & {
@@ -257,6 +260,7 @@ export default function ContributionFlow({
   todoSummary,
   todoIds,
   slug,
+  onSignIn,
 }: PropTypes) {
   const [guideContData, setGuideContData] = useState<Array<MultiGuide>>(() => {
     if (draftId) {
@@ -406,6 +410,7 @@ export default function ContributionFlow({
           objectiveLocalDraftId={objectiveLocalDraftId}
           objectiveContData={objectiveContData}
           setObjectiveContData={setObjectiveContData}
+          onSignIn={onSignIn}
         />
       )}
     </Stepper.Root>
@@ -435,6 +440,7 @@ function Inner({
   objectiveLocalDraftId,
   objectiveContData,
   setObjectiveContData,
+  onSignIn,
 }: {
   Stepper: any;
   stepper: any;
@@ -462,6 +468,8 @@ function Inner({
   objectiveLocalDraftId: string;
   objectiveContData: ObjectiveContribution;
   setObjectiveContData: Dispatch<SetStateAction<ObjectiveContribution>>;
+
+  onSignIn?: () => void;
 }) {
   const activeGuide: MultiGuide = useMemo(() => {
     const foundGuide = guideContData.find(
@@ -1006,6 +1014,15 @@ function Inner({
 
   // image upload
   const uploadGuideImage = async (file: File) => {
+    // Images are stored with a server draft, so they wait for the sign-in.
+    if (onSignIn) {
+      toast.info("Sign in to add images.", {
+        description: "Your draft is kept in this browser.",
+        action: { label: "Sign in", onClick: onSignIn },
+      });
+      throw new Error("Sign in to add images.");
+    }
+
     try {
       const id =
         type === "guide"
@@ -1027,6 +1044,15 @@ function Inner({
 
   // manual save
   const saveDraft = async () => {
+    if (onSignIn) {
+      toast.info("Your draft is kept in this browser.", {
+        description: "Sign in to save it to your account.",
+        action: { label: "Sign in", onClick: onSignIn },
+      });
+
+      return false;
+    }
+
     setSubmitting(true);
 
     try {
@@ -1223,6 +1249,15 @@ function Inner({
 
   // publish
   const publish = async () => {
+    if (onSignIn) {
+      toast.info("Sign in to submit your guide.", {
+        description: "Your draft is kept in this browser.",
+      });
+      onSignIn();
+
+      return;
+    }
+
     setSubmitting(true);
 
     try {

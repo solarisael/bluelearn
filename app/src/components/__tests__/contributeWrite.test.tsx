@@ -48,6 +48,9 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/lib/auth", () => ({ requireSession: vi.fn() }));
 vi.mock("@/lib/authContext", () => ({
   useAuth: () => ({
+    // These writers are signed in; without a session the page keeps the draft
+    // in the browser and sends nothing.
+    session: { access_token: "writer-token" },
     roles: authState.roles,
     currentProfile: { is_suspended: authState.status === "suspended" },
     refreshIdentity: vi.fn(),

@@ -20,9 +20,14 @@ const COOLDOWN_SECONDS = 60;
 export function EmailVerification({
   email,
   justSent,
+  redirect,
   className,
   ...props
-}: React.ComponentProps<"div"> & { email?: string; justSent?: boolean }) {
+}: React.ComponentProps<"div"> & {
+  email?: string;
+  justSent?: boolean;
+  redirect?: string;
+}) {
   const [submitting, setSubmitting] = useState(false);
   // only signup just sent one, so only that entry starts on cooldown
   const [cooldown, setCooldown] = useState(justSent ? COOLDOWN_SECONDS : 0);
@@ -38,7 +43,7 @@ export function EmailVerification({
     if (!email) return;
     setSubmitting(true);
 
-    const { error } = await resendVerification(email);
+    const { error } = await resendVerification(email, redirect);
 
     setSubmitting(false);
     if (error) {
@@ -130,6 +135,7 @@ export function EmailVerification({
                 Already verified?{" "}
                 <Link
                   to="/login"
+                  search={{ redirect }}
                   className="font-medium text-foreground transition-colors hover:underline"
                 >
                   Sign in

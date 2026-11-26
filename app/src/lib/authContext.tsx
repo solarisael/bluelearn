@@ -192,7 +192,8 @@ export function useSuspensionStatus(): SuspensionStatus {
   return currentProfile?.is_suspended ? "suspended" : "active";
 }
 
-// Redirect already-authed users away from auth-only pages (login, register).
+// Redirect already-authed users away from auth-only pages (login, register),
+// to the page's validated return address when it has one.
 export function useRedirectIfAuthed(to = "/") {
   const { session, loading } = useAuth();
   const navigate = useNavigate();
@@ -200,6 +201,6 @@ export function useRedirectIfAuthed(to = "/") {
   // This could cause the object to fire a second navigate that cancels the
   // first one's loader mid-flight and blanks the page.
   useEffect(() => {
-    if (!loading && session) navigate({ to });
+    if (!loading && session) navigate({ href: to });
   }, [loading, Boolean(session), navigate, to]);
 }

@@ -23,9 +23,10 @@ import {
 import { Input } from "@/components/ui/input";
 
 export function LoginForm({
+  redirect,
   className,
   ...props
-}: React.ComponentProps<"div">) {
+}: React.ComponentProps<"div"> & { redirect?: string }) {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,7 +45,10 @@ export function LoginForm({
     if (error) {
       if (error.code === "email_not_confirmed") {
         toast.error("Verify your email before signing in.");
-        navigate({ to: "/verify-email", search: { email, sent: false } });
+        navigate({
+          to: "/verify-email",
+          search: { email, sent: false, redirect },
+        });
         return;
       }
       toast.error(error.message);
@@ -153,6 +157,7 @@ export function LoginForm({
                   Don't have an account?{" "}
                   <Link
                     to="/register"
+                    search={{ redirect }}
                     className="font-medium text-foreground transition-colors hover:underline"
                   >
                     Create one
