@@ -18,12 +18,17 @@ const ghost = { slug: "propose-not-in-the-database", name: "Ghost" };
 
 // The search engine at the network seam, answering /multi_search the way a
 // live Typesense 30.2 does: "ready" holds the embedding field, "no-embedding"
-// rejects any query that names it, "down" refuses the connection. Each guide
-// it finds carries the given tags, best first. Supabase gets the real network.
+// rejects any query that names it, "hybrid-hangs" never answers a query that
+// names it, "hangs" never answers at all, "down" refuses the connection. Like
+// fetch, a request left hanging gives up only when its signal aborts. Each
+// guide it finds carries the given tags, best first, and its embedding unless
+// the query excludes it. Supabase gets the real network. Returns the searches
+// it was asked for, in order.
 function engine(
-  state: "ready" | "no-embedding" | "down",
+  state: "ready" | "no-embedding" | "hybrid-hangs" | "hangs" | "down",
   guides: Tag[][] = []
 ) {
+  const searches: unknown[] = [];
   vi.stubGlobal(
     "fetch",
     async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -35,7 +40,15 @@ function engine(
         });
 
       const [search] = JSON.parse(String(init?.body)).searches;
-      if (state === "no-embedding" && search.query_by.includes("embedding"))
+      searches.push(search);
+      const hybrid = search.query_by.includes("embedding");
+      if (state === "hangs" || (state === "hybrid-hangs" && hybrid))
+        return new Promise<Response>((_, reject) =>
+          init?.signal?.addEventListener("abort", () =>
+            reject(init.signal?.reason)
+          )
+        );
+      if (state === "no-embedding" && hybrid)
         return Response.json({
           results: [
             {
@@ -44,19 +57,28 @@ function engine(
             },
           ],
         });
+      const embedded = !String(search.exclude_fields ?? "")
+        .split(",")
+        .includes("embedding");
       return Response.json({
         results: [
           {
             found: guides.length,
             page: 1,
             hits: guides.map((tags, i) => ({
-              document: { id: `guide-${i}`, title: `Guide ${i}`, tags },
+              document: {
+                id: `guide-${i}`,
+                title: `Guide ${i}`,
+                tags,
+                ...(embedded && { embedding: [0.1, 0.2] }),
+              },
             })),
           },
         ],
       });
     }
   );
+  return searches;
 }
 
 function errorLog() {
@@ -119,11 +141,15 @@ describe("POST /guide-proposals", () => {
     await expectToMatchSpec(res, "post", "/guide-proposals");
     expect(await res.json()).toEqual({
       subjects: [
-        { id: first.id, name: first.name, score: expect.closeTo(18 / 25, 12) },
+        {
+          id: first.id,
+          name: first.name,
+          score: expect.closeTo(1260 / 2283, 12),
+        },
         {
           id: second.id,
           name: second.name,
-          score: expect.closeTo(16 / 25, 12),
+          score: expect.closeTo(1120 / 2283, 12),
         },
       ],
       summary: "Small first.",
@@ -148,6 +174,7 @@ describe("POST /guide-proposals", () => {
     });
   });
 
+  // Two guides found, out of the eight asked for: a weak vote, not certainty.
   it("asks with keywords only when the index has no embedding field", async () => {
     const subject = await createSubject();
     engine("no-embedding", [[tag(subject)], [tag(subject)]]);
@@ -157,7 +184,13 @@ describe("POST /guide-proposals", () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      subjects: [{ id: subject.id, name: subject.name, score: 1 }],
+      subjects: [
+        {
+          id: subject.id,
+          name: subject.name,
+          score: expect.closeTo(1260 / 2283, 12),
+        },
+      ],
       summary: "Small first.",
       engine: "keyword",
     });
@@ -184,6 +217,73 @@ describe("POST /guide-proposals", () => {
     expect(log).toEqual([
       expect.stringMatching(/hybrid search failed.*ECONNREFUSED/),
       expect.stringMatching(/keyword search failed too.*ECONNREFUSED/),
+    ]);
+  });
+
+  it.each([
+    {
+      state: "hybrid-hangs",
+      engine: "keyword",
+      falls: [/hybrid search failed.*timed out/],
+    },
+    {
+      state: "hangs",
+      engine: "none",
+      falls: [
+        /hybrid search failed.*timed out/,
+        /keyword search failed too.*timed out/,
+      ],
+    },
+  ] as const)(
+    "gives up on a search after 1.5 s and answers with engine $engine",
+    async ({ state, engine: answered, falls }) => {
+      engine(state);
+      const log = errorLog();
+
+      const start = performance.now();
+      const res = await propose(draft);
+      const waited = performance.now() - start;
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        subjects: [],
+        summary: "Small first.",
+        engine: answered,
+      });
+      expect(log).toEqual(falls.map((fall) => expect.stringMatching(fall)));
+      expect(waited).toBeGreaterThan(falls.length * 1500 - 50);
+      expect(waited).toBeLessThan(falls.length * 1500 + 1000);
+    },
+    10_000
+  );
+
+  it("asks for the eight published guides most like the title and the start of the body", async () => {
+    const searches = engine("no-embedding");
+    errorLog();
+    const words = Array(100).fill("word").join(" ");
+    const title = "Putting cards in order";
+    const body = `# Order\n\n**Small** cards go [first](https://example.com).\n\n${words}`;
+    const plain = `Order Small cards go first. ${words}`;
+
+    const res = await propose({ title, body });
+
+    expect(await res.json()).toMatchObject({ engine: "keyword" });
+    const asked = {
+      collection: "guides",
+      q: `${title} ${plain.slice(0, 400)}`,
+      filter_by: "status:=published",
+      per_page: 8,
+      exclude_fields: "embedding",
+    };
+    expect(searches).toEqual([
+      expect.objectContaining({
+        ...asked,
+        query_by: expect.stringContaining("embedding"),
+      }),
+      expect.objectContaining({
+        ...asked,
+        query_by: expect.not.stringContaining("embedding"),
+      }),
     ]);
   });
 
@@ -229,5 +329,28 @@ describe("POST /guide-proposals", () => {
       env
     );
     expect(search.status).toBe(200);
+  });
+});
+
+describe("GET /search", () => {
+  it("leaves the guides' embedding out of its answer", async () => {
+    engine("ready", [[ghost]]);
+
+    const res = await app.request(
+      "/search?q=cards&collections=guides",
+      { headers: { "CF-Connecting-IP": clientIp() } },
+      env
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      results: {
+        guides: expect.objectContaining({
+          hits: [
+            { document: { id: "guide-0", title: "Guide 0", tags: [ghost] } },
+          ],
+        }),
+      },
+    });
   });
 });

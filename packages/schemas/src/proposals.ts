@@ -12,16 +12,18 @@ export const guideProposalsRequestSchema = z.object({
 // both failed, or there was no text to compare).
 export const proposalEngineSchema = z.enum(["hybrid", "keyword", "none"]);
 
+export const MAX_PROPOSED_SUBJECTS = 3;
+
 export const proposedSubjectSchema = z.object({
   id: z.uuid(),
   name: z.string(),
-  // 1 when every similar guide carries the subject.
+  // 1 when all the similar guides asked for carry the subject.
   score: z.number().min(0).max(1),
 });
 
 export const guideProposalsResponseSchema = z.strictObject({
   // Best first; empty when the similar guides do not agree.
-  subjects: z.array(proposedSubjectSchema).max(3),
+  subjects: z.array(proposedSubjectSchema).max(MAX_PROPOSED_SUBJECTS),
   summary: z.string(),
   engine: proposalEngineSchema,
 });
