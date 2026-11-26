@@ -24,6 +24,9 @@ export type MemberRow = InferResponseType<
 export type AssignmentTable = InferResponseType<
   (typeof dashboard)["assignments"]["$get"]
 >["data"];
+export type ReviewSettingCaseType = InferRequestType<
+  (typeof dashboard)["review-settings"][":caseType"]["$patch"]
+>["param"]["caseType"];
 
 // Get a user's current status
 export async function getUserStatus(id: string, { signal }: FetchOptions = {}) {
@@ -175,6 +178,30 @@ export async function reassignPanelMember(
 ) {
   const res = await dashboard[":id"].reassign[":panel_id"].$patch(
     { param: { id, panel_id } },
+    { init: { signal } }
+  );
+
+  await assertOk(res);
+}
+
+// Get the panel size of each verifier case type
+export async function fetchReviewSettings({ signal }: FetchOptions = {}) {
+  const res = await dashboard["review-settings"].$get({}, { init: { signal } });
+
+  await assertOk(res);
+  const { data } = await res.json();
+
+  return data;
+}
+
+// Change the panel size of one verifier case type
+export async function updateReviewSetting(
+  caseType: ReviewSettingCaseType,
+  seatCount: number,
+  { signal }: FetchOptions = {}
+) {
+  const res = await dashboard["review-settings"][":caseType"].$patch(
+    { param: { caseType }, json: { seat_count: seatCount } },
     { init: { signal } }
   );
 

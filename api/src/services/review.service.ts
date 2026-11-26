@@ -6,7 +6,6 @@ import type {
 } from "@bluelearn/schemas";
 import type { Database } from "../database.types";
 import { ServiceError } from "../lib/service-error";
-import { PANEL_POLICY_DEFAULTS } from "../lib/review-policy";
 import { readingMinutes } from "../lib/reading";
 import { loadUsernames } from "./identity.service";
 
@@ -647,7 +646,7 @@ export async function castDecision(
 export async function assemblePendingPanels(supabase: DB) {
   const { data: cases, error } = await supabase
     .from("review_cases")
-    .select("id, case_type")
+    .select("id")
     .eq("status", "pending");
 
   if (error) {
@@ -658,7 +657,6 @@ export async function assemblePendingPanels(supabase: DB) {
   for (const c of cases ?? []) {
     const { error: rpcError } = await supabase.rpc("assemble_review_panel", {
       p_case_id: c.id,
-      p_policy_default: PANEL_POLICY_DEFAULTS[c.case_type],
     });
     // One case failing to seat must not stall the rest of the batch.
     if (rpcError) console.error(rpcError);

@@ -2,6 +2,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type {
   AssignmentsTableQuery,
   MembersTableQuery,
+  ReviewSettingCaseType,
   RolesTableQuery,
 } from "@bluelearn/schemas";
 import type { Database } from "../database.types";
@@ -366,4 +367,57 @@ export async function reassignPanelMember(
     console.error(error);
     throw new ServiceError("Failed to reassign panel member", 500);
   }
+}
+
+const reviewSettingColumns = "case_type, seat_count, updated_at, updated_by";
+
+// read the panel size of each verifier case type
+export async function fetchReviewSettings(supabase: DB) {
+  const { data, error } = await supabase
+    .from("review_panel_settings")
+    .select(reviewSettingColumns)
+    .order("case_type");
+
+  if (error) {
+    console.error(error);
+    throw new ServiceError("Failed to load review settings.", 500);
+  }
+  // RLS shows the rows to admins only.
+  if (data.length === 0) {
+    throw new ServiceError("Only admins can view review settings.", 403);
+  }
+
+  return data;
+}
+
+// change the panel size of one verifier case type
+export async function updateReviewSetting(
+  supabase: DB,
+  caseType: ReviewSettingCaseType,
+  seatCount: number,
+  userId: string
+) {
+  const { data, error } = await supabase
+    .from("review_panel_settings")
+    .update({ seat_count: seatCount, updated_by: userId })
+    .eq("case_type", caseType)
+    .select(reviewSettingColumns)
+    .maybeSingle();
+
+  if (error) {
+    if (error.code === "23514") {
+      throw new ServiceError(
+        "Seat count must be an odd number of at least 1.",
+        400
+      );
+    }
+    console.error(error);
+    throw new ServiceError("Failed to update review settings.", 500);
+  }
+  // RLS lets only admins change a row, so an update that matched none was refused.
+  if (!data) {
+    throw new ServiceError("Only admins can change review settings.", 403);
+  }
+
+  return data;
 }

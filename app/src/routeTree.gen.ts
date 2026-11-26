@@ -39,6 +39,7 @@ import { Route as ProfileUsernameRouteImport } from './routes/profile.$username'
 import { Route as ObjectivesSlugRouteImport } from './routes/objectives/$slug'
 import { Route as GuidesSlugRouteImport } from './routes/guides/$slug'
 import { Route as DashboardRolesRouteImport } from './routes/dashboard/roles'
+import { Route as DashboardReviewSettingsRouteImport } from './routes/dashboard/review-settings'
 import { Route as DashboardMembersRouteImport } from './routes/dashboard/members'
 import { Route as DashboardAssignmentsRouteImport } from './routes/dashboard/assignments'
 import { Route as ObjectivesSlugIndexRouteImport } from './routes/objectives/$slug/index'
@@ -199,6 +200,11 @@ const DashboardRolesRoute = DashboardRolesRouteImport.update({
   path: '/roles',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardReviewSettingsRoute = DashboardReviewSettingsRouteImport.update({
+  id: '/review-settings',
+  path: '/review-settings',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardMembersRoute = DashboardMembersRouteImport.update({
   id: '/members',
   path: '/members',
@@ -267,6 +273,7 @@ export interface FileRoutesByFullPath {
   '/verify-email': typeof VerifyEmailRoute
   '/dashboard/assignments': typeof DashboardAssignmentsRoute
   '/dashboard/members': typeof DashboardMembersRoute
+  '/dashboard/review-settings': typeof DashboardReviewSettingsRoute
   '/dashboard/roles': typeof DashboardRolesRoute
   '/guides/$slug': typeof GuidesSlugRouteWithChildren
   '/objectives/$slug': typeof ObjectivesSlugRouteWithChildren
@@ -303,6 +310,7 @@ export interface FileRoutesByTo {
   '/verify-email': typeof VerifyEmailRoute
   '/dashboard/assignments': typeof DashboardAssignmentsRoute
   '/dashboard/members': typeof DashboardMembersRoute
+  '/dashboard/review-settings': typeof DashboardReviewSettingsRoute
   '/dashboard/roles': typeof DashboardRolesRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/review/$caseId': typeof ReviewCaseIdRoute
@@ -343,6 +351,7 @@ export interface FileRoutesById {
   '/verify-email': typeof VerifyEmailRoute
   '/dashboard/assignments': typeof DashboardAssignmentsRoute
   '/dashboard/members': typeof DashboardMembersRoute
+  '/dashboard/review-settings': typeof DashboardReviewSettingsRoute
   '/dashboard/roles': typeof DashboardRolesRoute
   '/guides/$slug': typeof GuidesSlugRouteWithChildren
   '/objectives/$slug': typeof ObjectivesSlugRouteWithChildren
@@ -386,6 +395,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/dashboard/assignments'
     | '/dashboard/members'
+    | '/dashboard/review-settings'
     | '/dashboard/roles'
     | '/guides/$slug'
     | '/objectives/$slug'
@@ -422,6 +432,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/dashboard/assignments'
     | '/dashboard/members'
+    | '/dashboard/review-settings'
     | '/dashboard/roles'
     | '/profile/$username'
     | '/review/$caseId'
@@ -461,6 +472,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/dashboard/assignments'
     | '/dashboard/members'
+    | '/dashboard/review-settings'
     | '/dashboard/roles'
     | '/guides/$slug'
     | '/objectives/$slug'
@@ -717,6 +729,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRolesRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/review-settings': {
+      id: '/dashboard/review-settings'
+      path: '/review-settings'
+      fullPath: '/dashboard/review-settings'
+      preLoaderRoute: typeof DashboardReviewSettingsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/members': {
       id: '/dashboard/members'
       path: '/members'
@@ -786,6 +805,7 @@ declare module '@tanstack/react-router' {
 interface DashboardRouteChildren {
   DashboardAssignmentsRoute: typeof DashboardAssignmentsRoute
   DashboardMembersRoute: typeof DashboardMembersRoute
+  DashboardReviewSettingsRoute: typeof DashboardReviewSettingsRoute
   DashboardRolesRoute: typeof DashboardRolesRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
 }
@@ -793,6 +813,7 @@ interface DashboardRouteChildren {
 const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAssignmentsRoute: DashboardAssignmentsRoute,
   DashboardMembersRoute: DashboardMembersRoute,
+  DashboardReviewSettingsRoute: DashboardReviewSettingsRoute,
   DashboardRolesRoute: DashboardRolesRoute,
   DashboardIndexRoute: DashboardIndexRoute,
 }

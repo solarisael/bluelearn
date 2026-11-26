@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { paginationSchema } from "../pagination";
 import { reviewCaseTypeSchema, reviewSeatStatusSchema } from "../review/enums";
-import { userStatusSchema, userRoleSchema } from "./enums";
+import {
+  userStatusSchema,
+  userRoleSchema,
+  reviewSettingCaseTypeSchema,
+} from "./enums";
 
 export const updateStatusSchema = z.object({
   status: userStatusSchema,
@@ -23,6 +27,15 @@ export const idParamSchema = z.object({
 export const reassignParamSchema = z.object({
   id: z.string(),
   panel_id: z.string(),
+});
+
+export const reviewSettingParamSchema = z.object({
+  caseType: reviewSettingCaseTypeSchema,
+});
+
+// The database check refuses an even size or one below 1; the API reports it.
+export const updateReviewSettingSchema = z.object({
+  seat_count: z.int32(),
 });
 
 // A query parameter sent once arrives as a string, sent twice as an array.

@@ -1,11 +1,18 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import type { ReviewSettingCaseType } from "@bluelearn/schemas";
 import app from "../src/index";
-import { admin, auth, env, makeUser } from "./helpers";
+import { assemblePendingPanels } from "../src/services/review.service";
+import { admin, auth, env, jsonAuth, makeUser } from "./helpers";
+import { expectToMatchSpec } from "./openapi";
 import { grantRole } from "./factories/identity";
 import {
   createPanelMember,
   createReviewCase,
   createReviewPanel,
+  createVerifier,
+  seedPendingReviewCase,
+  setPanelSize,
+  suspendAllVerifiers,
 } from "./factories/reviews";
 
 // The old `.in(ids)` filter hit the gateway URL limit at 200-250 users (#482).
@@ -59,11 +66,13 @@ async function setStatus(userId: string, status: "suspended" | null) {
 }
 
 let adminToken: string;
+let adminId: string;
 
 beforeAll(async () => {
   const { token, userId } = await makeUser();
   await grantRole(userId, "admin");
   adminToken = token;
+  adminId = userId;
 });
 
 type Row = { username?: string; status?: string; roles?: string[] };
@@ -359,5 +368,146 @@ describe("GET /dashboard/assignments", () => {
     expect(
       await seats({ sortBy: "date_created", sortDirection: "asc" })
     ).toEqual([`${prefix}-old`, `${prefix}-mid`, `${prefix}-new`]);
+  });
+});
+
+describe("review settings", () => {
+  let memberToken: string;
+
+  beforeAll(async () => {
+    memberToken = (await makeUser()).token;
+  });
+
+  afterEach(async () => {
+    await setPanelSize("guide_publish", 1);
+    await setPanelSize("guide_edit", 1);
+  });
+
+  const patchSize = (caseType: string, seatCount: number, token = adminToken) =>
+    app.request(
+      `/dashboard/review-settings/${caseType}`,
+      jsonAuth(token, "PATCH", { seat_count: seatCount }),
+      env
+    );
+
+  async function storedSize(caseType: ReviewSettingCaseType) {
+    const { data, error } = await admin
+      .from("review_panel_settings")
+      .select("seat_count, updated_by")
+      .eq("case_type", caseType)
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  // How many seats the panels of one case hold.
+  async function seatsOn(caseId: string) {
+    const { data: panels, error } = await admin
+      .from("review_panels")
+      .select("id")
+      .eq("case_id", caseId);
+    if (error) throw error;
+    const { count, error: countError } = await admin
+      .from("panel_members")
+      .select("id", { count: "exact", head: true })
+      .in(
+        "panel_id",
+        panels.map((panel) => panel.id)
+      );
+    if (countError) throw countError;
+    return count;
+  }
+
+  it("shows an admin both sizes and refuses a non-admin", async () => {
+    const asAdmin = await app.request(
+      "/dashboard/review-settings",
+      auth(adminToken),
+      env
+    );
+    const asMember = await app.request(
+      "/dashboard/review-settings",
+      auth(memberToken),
+      env
+    );
+
+    expect(asAdmin.status).toBe(200);
+    await expectToMatchSpec(asAdmin, "GET", "/dashboard/review-settings");
+    const { data } = (await asAdmin.json()) as {
+      data: Array<{ case_type: string; seat_count: number }>;
+    };
+    expect(data.map((row) => [row.case_type, row.seat_count])).toEqual([
+      ["guide_publish", 1],
+      ["guide_edit", 1],
+    ]);
+
+    expect(asMember.status).toBe(403);
+    await expectToMatchSpec(asMember, "GET", "/dashboard/review-settings");
+    expect(await asMember.json()).toEqual({
+      error: "Only admins can view review settings.",
+    });
+  });
+
+  it("lets an admin change a size and answers a non-admin 403", async () => {
+    const changed = await patchSize("guide_edit", 3);
+    const refused = await patchSize("guide_edit", 5, memberToken);
+
+    expect(changed.status).toBe(200);
+    await expectToMatchSpec(
+      changed,
+      "PATCH",
+      "/dashboard/review-settings/{caseType}"
+    );
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({
+      error: "Only admins can change review settings.",
+    });
+    expect(await storedSize("guide_edit")).toEqual({
+      seat_count: 3,
+      updated_by: adminId,
+    });
+  });
+
+  it.each([2, 0, -1])(
+    "refuses a size of %i in the database and in the API with a plain 400",
+    async (size) => {
+      const { error } = await admin
+        .from("review_panel_settings")
+        .update({ seat_count: size })
+        .eq("case_type", "guide_publish");
+      const res = await patchSize("guide_publish", size);
+
+      expect(error?.code).toBe("23514");
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({
+        error: "Seat count must be an odd number of at least 1.",
+      });
+      expect((await storedSize("guide_publish")).seat_count).toBe(1);
+    }
+  );
+
+  it.each(["official_publish", "suspend", "guides"])(
+    "refuses the unknown case type %s with 400",
+    async (caseType) => {
+      const res = await patchSize(caseType, 3);
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "Invalid path parameters" });
+    }
+  );
+
+  it("seats the next panel at the size an admin set", async () => {
+    await suspendAllVerifiers();
+    for (let i = 0; i < 3; i++) await createVerifier();
+    const author = await makeUser();
+
+    const before = await seedPendingReviewCase(author.userId);
+    await assemblePendingPanels(admin);
+    const changed = await patchSize("guide_publish", 3);
+    const after = await seedPendingReviewCase(author.userId);
+    await assemblePendingPanels(admin);
+
+    expect(changed.status).toBe(200);
+    expect(await seatsOn(before.reviewCase.id)).toBe(1);
+    expect(await seatsOn(after.reviewCase.id)).toBe(3);
   });
 });
