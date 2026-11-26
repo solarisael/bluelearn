@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import {
-  act,
   cleanup,
   fireEvent,
   render,
@@ -9,71 +8,10 @@ import {
 } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { ReactNode } from "react";
 
 import type { GuideContribution } from "@/types/contributions";
 
 import { GuideDetails } from "@/components/contribute/steps/guide/GuideDetails";
-import { Route } from "@/routes/guides/$slug/$variantSlug/edit";
-
-const { useLoaderData } = vi.hoisted(() => ({
-  useLoaderData: vi.fn(),
-}));
-
-vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (options: object) => ({ options, useLoaderData }),
-  notFound: vi.fn(),
-  useRouter: () => ({ invalidate: vi.fn() }),
-}));
-
-vi.mock("@stepperize/react", () => ({
-  defineStepper: () => ({
-    Stepper: {
-      Root: ({ children }: { children: () => ReactNode }) => children(),
-      List: () => null,
-      Content: ({ children }: { children: ReactNode }) => children,
-    },
-  }),
-}));
-
-vi.mock("@/lib/auth", () => ({ requireSession: vi.fn() }));
-vi.mock("@/lib/authContext", () => ({
-  useSuspensionStatus: () => "active",
-}));
-vi.mock("@/lib/api/guides", () => ({
-  listGuides: () => Promise.resolve([]),
-}));
-vi.mock("@/lib/api/subjects", () => ({
-  listSubjects: () => Promise.resolve([]),
-}));
-vi.mock("@/lib/api/identity", () => ({
-  getMyIdentity: () => Promise.resolve({ profile: { username: "editor" } }),
-}));
-vi.mock("@/lib/api/guideRevisions", () => ({
-  getRevision: vi.fn(),
-  updateRevision: vi.fn(),
-  submitRevision: vi.fn(),
-}));
-vi.mock("@/lib/api/variants", () => ({
-  getVariantBySlug: vi.fn(),
-  createVariantRevision: vi.fn(),
-}));
-vi.mock("@/lib/api/media", () => ({ uploadMedia: vi.fn() }));
-vi.mock("@/components/contribute/StepperActionHeader", () => ({
-  StepperActionHeader: () => null,
-}));
-vi.mock("@/components/contribute/MobileStepProgress", () => ({
-  MobileStepProgress: () => null,
-}));
-vi.mock("@/components/contribute/steps/Content", () => ({
-  Content: () => null,
-}));
-vi.mock("@/components/contribute/steps/Submit", () => ({
-  Submit: () => null,
-}));
-vi.mock("@/components/review/RejectionFeedback", () => ({
-  RejectionFeedback: () => null,
-}));
 
 const guide: GuideContribution = {
   type: "theoretical",
@@ -94,9 +32,7 @@ afterEach(() => {
 });
 
 describe("GuideDetails when editing a guide", () => {
-  it("shows the change summary but no title when base fields are hidden", () => {
-    const onChangeSummaryChange = vi.fn();
-
+  it("shows the summary but neither the title nor the change summary when base fields are hidden", () => {
     render(
       <GuideDetails
         type="variant"
@@ -106,24 +42,12 @@ describe("GuideDetails when editing a guide", () => {
         guides={[]}
         onSaveDraft={() => {}}
         showBaseFields={false}
-        changeSummary="Clarify the example"
-        onChangeSummaryChange={onChangeSummaryChange}
       />
     );
 
-    expect(screen.getByText("Change Summary")).toBeTruthy();
     expect(screen.getByText("Summary")).toBeTruthy();
     expect(screen.queryByText("Title")).toBeNull();
-
-    const changeSummary = screen.getByPlaceholderText("Describe what changed.");
-    expect((changeSummary as HTMLTextAreaElement).value).toBe(
-      "Clarify the example"
-    );
-
-    fireEvent.change(changeSummary, {
-      target: { value: "Explain the edge case" },
-    });
-    expect(onChangeSummaryChange).toHaveBeenCalledWith("Explain the edge case");
+    expect(screen.queryByText("Change Summary")).toBeNull();
   });
 
   it.each([true, false])(
@@ -243,70 +167,4 @@ describe("GuideDetails when editing a guide", () => {
       expect(screen.queryByText("Financial")).not.toBeNull();
     }
   );
-});
-
-describe("Guide edit change summary initialization", () => {
-  const renderRevision = async (
-    status: "draft" | "submitted",
-    draftId: string | null
-  ) => {
-    useLoaderData.mockReturnValue({
-      variant: { id: "variant-id", slug: "official" },
-      current: { created_at: "2026-09-16T00:00:00Z" },
-      snapshot: {
-        knowledge_type: guide.type,
-        base_slug: "binary-search",
-        revision: {
-          ...guide,
-          status,
-          change_summary: "Clarify the example",
-        },
-        subjects: [],
-        prerequisites: [],
-        todos: [],
-        disclaimers: [],
-      },
-      draftId,
-    });
-
-    const EditGuide = Route.options.component!;
-    render(<EditGuide />);
-    await act(() => Promise.resolve());
-
-    const changeSummary = screen.getByPlaceholderText("Describe what changed.");
-    if (!(changeSummary instanceof HTMLTextAreaElement)) {
-      throw new TypeError("Change Summary is not a textarea");
-    }
-
-    return changeSummary;
-  };
-
-  it("starts a fresh edit of an approved submitted revision with a blank change summary", async () => {
-    const changeSummary = await renderRevision("submitted", null);
-
-    expect(changeSummary.value).toBe("");
-  });
-
-  it("does not treat a draft query parameter as proof that the snapshot is a draft", async () => {
-    const changeSummary = await renderRevision("submitted", "submitted-id");
-
-    expect(changeSummary.value).toBe("");
-  });
-
-  it("preserves the saved change summary when resuming a draft", async () => {
-    const changeSummary = await renderRevision("draft", "draft-id");
-
-    expect(changeSummary.value).toBe("Clarify the example");
-  });
-
-  it("keeps the title on the edit page, above the change summary", async () => {
-    const changeSummary = await renderRevision("draft", "draft-id");
-    const title = screen.getByLabelText(/^title/i);
-
-    expect((title as HTMLInputElement).value).toBe("Binary search");
-    expect(
-      title.compareDocumentPosition(changeSummary) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
-  });
 });

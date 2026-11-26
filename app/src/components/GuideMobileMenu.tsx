@@ -71,7 +71,7 @@ export function GuideMobileMenu({
             </DropdownMenuItem>
           ))}
 
-          <DropdownMenuSeparator />
+          {menuItems.length > 0 && <DropdownMenuSeparator />}
 
           {guideActions(isOfficial).map((action) => (
             <DropdownMenuItem

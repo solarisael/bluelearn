@@ -41,9 +41,6 @@ type PropTypes = {
 
   hideBackBtn?: boolean;
 
-  changeSummary: string;
-  onChangeSummaryChange: (value: string) => void;
-
   title?: string;
 };
 
@@ -61,8 +58,6 @@ export const EditGuideInfo = ({
   submitting,
   isDirty,
   hideBackBtn,
-  changeSummary,
-  onChangeSummaryChange,
   title = "Edit Guide",
 }: PropTypes) => {
   const tabs = [
@@ -84,8 +79,6 @@ export const EditGuideInfo = ({
             hideBackBtn={hideBackBtn}
             onSaveDraft={onSaveDraft}
             showBaseFields={false}
-            changeSummary={changeSummary}
-            onChangeSummaryChange={onChangeSummaryChange}
           />
         </div>
       ),
