@@ -18,6 +18,7 @@ import { flows } from "@/lib/contributionFlow";
 import {
   clearAllStoredDrafts,
   createLocalDraftId,
+  getStoredDraftsByType,
   setStoredDraft,
 } from "@/lib/contributionStorage";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -266,6 +267,54 @@ const anyToast = () => document.querySelector("[data-sonner-toast]");
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+// Opens the page again in this browser, as a reload does.
+const reopen = (search: ContributeSearch) => {
+  cleanup();
+  renderContribute(search);
+};
+
+// A draft saved to her account, as GET /guide-revisions/:id answers it.
+const serveSavedDraft = (id: string) => {
+  const serve = globalThis.fetch;
+
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.pathname !== `/guide-revisions/${id}`) return serve(input, init);
+
+    return Promise.resolve(
+      Response.json({
+        revision: {
+          id,
+          guide_id: "guide-saved",
+          title: cardsTitle,
+          summary: "Her saved summary.",
+          body: cardsBody,
+          change_summary: null,
+          status: "draft",
+          created_at: "2026-11-25T00:00:00Z",
+        },
+        subjects: [
+          {
+            id: DATABASES,
+            slug: "databases",
+            name: "Databases",
+            summary: null,
+            status: "published",
+          },
+        ],
+        knowledge_type: "theoretical",
+        is_variant: false,
+        base_slug: null,
+        variant_slug: null,
+        prerequisites: [],
+        todos: [],
+        revised_from_case_id: null,
+        disclaimers: [],
+      })
+    );
+  });
+};
+
 const cardsTitle = "Putting a hand of cards in order";
 const cardsBody =
   "Bubble sort swaps neighbours until nothing moves. Merge sort splits the hand and merges the halves.";
@@ -412,6 +461,227 @@ describe("Check proposes, the writer corrects", () => {
   });
 });
 
+describe("Proposals kept with the draft", () => {
+  it("are still marked when the page opens again, until she changes that field", async () => {
+    renderContribute({});
+    await write(cardsTitle, cardsBody);
+    next();
+    await screen.findByRole("button", { name: "Remove Algorithms" });
+
+    answerProposals = () =>
+      Response.json({ error: "Search is down" }, { status: 503 });
+    reopen({ step: "guide-check" });
+    await waitFor(() => expect(proposalRequests()).toHaveLength(2));
+    await settle();
+
+    expect(
+      screen.getByRole("button", { name: "Remove Algorithms" })
+    ).toBeTruthy();
+    expect(summaryField().value).toBe(sortingProposals.summary);
+    expect(subjectsSuggested()).toBe(true);
+    expect(summarySuggested()).toBe(true);
+
+    fireEvent.change(summaryField(), {
+      target: { value: `${sortingProposals.summary} Mostly.` },
+    });
+
+    expect(summarySuggested()).toBe(false);
+    expect(subjectsSuggested()).toBe(true);
+  });
+});
+
+describe("A filled value she did not touch in this tab", () => {
+  it("stays on a draft resumed in this browser", async () => {
+    setStoredDraft({
+      localDraftId: createLocalDraftId(),
+      type: "guide",
+      data: {
+        type: "theoretical",
+        title: cardsTitle,
+        summary: "Her own summary.",
+        body: cardsBody,
+        subjects: [DATABASES],
+        newSubjects: [],
+        prereqs: [],
+        requests: [],
+        disclaimers: [],
+      },
+      revisionId: null,
+      step: "guide-check",
+      updatedAt: Date.now(),
+    });
+    renderContribute({ step: "guide-check" });
+    await waitFor(() => expect(proposalRequests()).toHaveLength(1));
+    await settle();
+
+    expect(summaryField().value).toBe("Her own summary.");
+    expect(
+      screen.getByRole("button", { name: "Remove Databases" })
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Remove Algorithms" })
+    ).toBeNull();
+    expect(screen.queryByText("Suggested")).toBeNull();
+  });
+
+  it("stays when it came with the request she claimed, while an empty field takes the proposal", async () => {
+    renderContribute({
+      todoTitle: "Loop invariants",
+      todoSummary: "Reason about each iteration.",
+      todos: CLAIMED_REQUEST,
+    });
+    fireEvent.change(await bodyField(), { target: { value: cardsBody } });
+    next();
+
+    expect(
+      await screen.findByRole("button", { name: "Remove Algorithms" })
+    ).toBeTruthy();
+    expect(subjectsSuggested()).toBe(true);
+    expect(summaryField().value).toBe("Reason about each iteration.");
+    expect(summarySuggested()).toBe(false);
+  });
+
+  it("stays on a draft she saved to her account and opens again", async () => {
+    serveSavedDraft("rev-saved");
+    renderContribute({ draft: "rev-saved" });
+    await waitFor(() => expect(titleField().value).toBe(cardsTitle));
+    next();
+    await waitFor(() => expect(proposalRequests()).toHaveLength(1));
+    await settle();
+
+    expect(summaryField().value).toBe("Her saved summary.");
+    expect(
+      screen.getByRole("button", { name: "Remove Databases" })
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Remove Algorithms" })
+    ).toBeNull();
+    expect(screen.queryByText("Suggested")).toBeNull();
+  });
+});
+
+describe("When Check asks for proposals", () => {
+  it("asks once after a refusal however much she types on Check, and again when she comes back", async () => {
+    answerProposals = () =>
+      Response.json({ error: "Too many requests" }, { status: 429 });
+    renderContribute({});
+    await write(cardsTitle, cardsBody);
+    next();
+    await waitFor(() => expect(proposalRequests()).toHaveLength(1));
+
+    for (const typed of ["S", "So", "Sor", "Sort", "Sorts"]) {
+      fireEvent.change(summaryField(), { target: { value: typed } });
+      await settle();
+    }
+    expect(proposalRequests()).toHaveLength(1);
+
+    back();
+    next();
+    await waitFor(() => expect(proposalRequests()).toHaveLength(2));
+  });
+
+  it("asks nothing for a guide with no title and no text, nor after the guide is sent", async () => {
+    renderContribute({});
+    next();
+    await screen.findByText("Existing Subjects");
+    await settle();
+    expect(proposalRequests()).toEqual([]);
+
+    back();
+    await write(cardsTitle, cardsBody);
+    next();
+    await screen.findByRole("button", { name: "Remove Algorithms" });
+    pressSubmit();
+    await confirmSend();
+    await screen.findByText(`Submitted for review: ${cardsTitle}`);
+    await settle();
+
+    expect(proposalRequests()).toEqual([
+      { title: cardsTitle, body: cardsBody },
+    ]);
+  });
+});
+
+describe("The Check step", () => {
+  it("shows Subjects, Summary, Read first, Type and Disclaimers in that order", async () => {
+    renderContribute({});
+    next();
+    await screen.findByText("Existing Subjects");
+
+    const fields: Array<[string, Element]> = [
+      ["Subjects", screen.getByRole("heading", { name: /^subjects/i })],
+      ["Summary", summaryField()],
+      ["Read first", screen.getByText("Read first")],
+      ["Type", screen.getByText("Type")],
+      ["Disclaimers", screen.getByText("Disclaimers")],
+    ];
+    const inPageOrder = [...fields]
+      .sort(([, a], [, b]) =>
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+      )
+      .map(([name]) => name);
+
+    expect(inPageOrder).toEqual(fields.map(([name]) => name));
+  });
+
+  it("sends the proposed subjects and summary when she agrees and types nothing", async () => {
+    renderContribute({});
+    await write(cardsTitle, cardsBody);
+    next();
+    await screen.findByRole("button", { name: "Remove Algorithms" });
+
+    pressSubmit();
+    await confirmSend();
+
+    expect(
+      await screen.findByText(`Submitted for review: ${cardsTitle}`)
+    ).toBeTruthy();
+    expect(writes()).toEqual([
+      "POST /guides",
+      "POST /guide-revisions/rev-1/submit",
+    ]);
+    expect(sent.find(({ path }) => path === "/guides")?.body).toMatchObject({
+      title: cardsTitle,
+      body: cardsBody,
+      tags: [ALGORITHMS],
+      summary: sortingProposals.summary,
+    });
+  });
+
+  it("keeps the toast for a refusal it cannot show at a field", async () => {
+    const serve = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.pathname !== "/guide-revisions/rev-1/submit") {
+        return serve(input, init);
+      }
+
+      return Promise.resolve(
+        Response.json(
+          { error: "This guide is already waiting for review" },
+          { status: 422 }
+        )
+      );
+    });
+    renderContribute({});
+    await write(cardsTitle, cardsBody);
+    next();
+    await screen.findByRole("button", { name: "Remove Algorithms" });
+
+    pressSubmit();
+    await confirmSend();
+
+    expect(
+      await screen.findByText(`Could not submit: ${cardsTitle}`)
+    ).toBeTruthy();
+    expect(
+      screen.getByText("This guide is already waiting for review")
+    ).toBeTruthy();
+    expect(subjectsPicker().getAttribute("aria-invalid")).toBeNull();
+    expect(summaryField().getAttribute("aria-invalid")).toBeNull();
+  });
+});
+
 describe("Check without proposals", () => {
   it("stays quiet when the request fails, and the guide still goes by hand", async () => {
     answerProposals = () =>
@@ -448,7 +718,7 @@ describe("Check without proposals", () => {
     });
   });
 
-  it("leaves the fields empty when no search answered", async () => {
+  it("takes the summary made from her own first paragraph when no search answered, and proposes no subject", async () => {
     answerProposals = () =>
       Response.json({
         subjects: [],
@@ -458,11 +728,15 @@ describe("Check without proposals", () => {
     renderContribute({});
     await write(cardsTitle, cardsBody);
     next();
-    await waitFor(() => expect(proposalRequests()).toHaveLength(1));
-    await settle();
 
-    expect(summaryField().value).toBe("");
-    expect(screen.queryByText("Suggested")).toBeNull();
+    await waitFor(() =>
+      expect(summaryField().value).toBe(
+        "Bubble sort swaps neighbours until nothing moves."
+      )
+    );
+    expect(summarySuggested()).toBe(true);
+    expect(subjectsSuggested()).toBe(false);
+    expect(screen.queryByRole("button", { name: /^remove /i })).toBeNull();
   });
 });
 
@@ -739,6 +1013,16 @@ describe("The step ids the route writes", () => {
         step: "variant-info",
       })
     );
+    expectStepsOnTheirRoads();
+  });
+
+  it("open Write for a saved draft whose link names a step that no longer exists", async () => {
+    serveSavedDraft("rev-saved");
+    renderContribute({ draft: "rev-saved", step: "preview-guide" });
+
+    await waitFor(() => expect(titleField().value).toBe(cardsTitle));
+    expect(screen.queryByText("Existing Subjects")).toBeNull();
+    expect(getStoredDraftsByType("guide")[0]?.step).toBe("guide-info");
     expectStepsOnTheirRoads();
   });
 });

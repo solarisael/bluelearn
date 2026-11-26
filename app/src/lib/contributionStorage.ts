@@ -3,10 +3,10 @@ import { z } from "zod";
 import type { ContributionType } from "@/types/contributions";
 import type { UUID } from "node:crypto";
 import {
-  guideContributionSchema,
   objectiveContributionSchema,
   variantContributionSchema,
 } from "@/types/contributions";
+import { checkedGuideSchema } from "@/lib/guideCheck";
 
 /**
  * all locally stored contribution drafts exist under one localStorage key
@@ -66,7 +66,7 @@ const storedGuideDataSchema = z.preprocess((data) => {
     return { ...data, requests: data.todoPrereqs };
   }
   return data;
-}, guideContributionSchema);
+}, checkedGuideSchema);
 
 const DRAFT_SCHEMAS = {
   guide: persistedDraftSchema("guide", storedGuideDataSchema),

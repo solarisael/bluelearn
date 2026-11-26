@@ -576,6 +576,70 @@ describe("Submit with no session", () => {
   });
 });
 
+describe("Proposals through the sign-in trip", () => {
+  const suggested = () =>
+    screen
+      .queryAllByText("Suggested")
+      .map((badge) => badge.parentElement?.textContent.replace("*", ""));
+
+  const submitAndSignIn = async (router: ReturnType<typeof openSite>) => {
+    await submitForReview();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    signInOnThePage();
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/contribute")
+    );
+  };
+
+  it("come back with the same values, still marked Suggested", async () => {
+    const router = openSite("/contribute");
+    fireEvent.change(await titleField(), { target: { value: "Door guide" } });
+    fireEvent.change(await bodyField(), {
+      target: { value: "A paragraph written before any account." },
+    });
+    fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
+    await screen.findByRole("button", { name: "Remove Algorithms" });
+    expect(suggested()).toEqual(["SubjectsSuggested", "SummarySuggested"]);
+
+    await submitAndSignIn(router);
+
+    expect(router.state.location.search).toEqual({ step: "guide-check" });
+    expect(
+      await screen.findByRole("button", { name: "Remove Algorithms" })
+    ).toBeTruthy();
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/^summary/i).value).toBe(
+      "A paragraph written before any account."
+    );
+    expect(suggested()).toEqual(["SubjectsSuggested", "SummarySuggested"]);
+  });
+
+  it("leave the summary of the request she claimed as it came", async () => {
+    const router = openSite(
+      "/contribute?todoTitle=Loop+invariants&todoSummary=Each+pass.&todos=door-todo"
+    );
+    fireEvent.change(await bodyField(), {
+      target: { value: "An invariant holds before each pass." },
+    });
+    fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
+    await screen.findByRole("button", { name: "Remove Algorithms" });
+
+    await submitAndSignIn(router);
+
+    expect(
+      await screen.findByRole("button", { name: "Remove Algorithms" })
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        apiRequests.filter(({ path }) => path === "/guide-proposals")
+      ).toHaveLength(2)
+    );
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/^summary/i).value).toBe(
+      "Each pass."
+    );
+    expect(suggested()).toEqual(["SubjectsSuggested"]);
+  });
+});
+
 describe("The way to sign up", () => {
   it("keeps the return address through the form and the email link", async () => {
     const router = openSite(

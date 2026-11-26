@@ -12,7 +12,7 @@ import type {
   ObjectiveGraphNode,
   VariantContribution,
 } from "@/types/contributions";
-import type { FieldSources } from "@/lib/guideCheck";
+import type { CheckedGuide } from "@/lib/guideCheck";
 
 import { MobileStepProgress } from "@/components/contribute/MobileStepProgress";
 
@@ -95,11 +95,9 @@ type PropTypes = {
   onSignIn?: () => void;
 };
 
-type MultiGuide = GuideContribution & {
+type MultiGuide = CheckedGuide & {
   localDraftId: string;
   revisionId: string | null;
-  // Which Check fields hold the site's proposal; kept in this tab only.
-  sources?: FieldSources;
 };
 
 const createGuideContData = (): GuideContribution => ({
@@ -554,7 +552,6 @@ function Inner({
   const {
     revisionId: removedRevisionId,
     localDraftId: removedLocalDraftId,
-    sources: removedSources,
     ...savedGuide
   } = activeGuide;
 
@@ -673,6 +670,11 @@ function Inner({
           .filter((s) => s.status !== "published")
           .map((s) => ({ id: s.id, name: s.name, summary: s.summary ?? "" }));
 
+        // A link from before a step was removed still names it.
+        const road: ReadonlyArray<{ id: string }> =
+          flows[data.is_variant ? "variant" : "guide"];
+        const resumeStep = road.find(({ id }) => id === step)?.id ?? road[0].id;
+
         if (data.is_variant) {
           const knowledgeType =
             data.knowledge_type === "theoretical" ||
@@ -697,9 +699,11 @@ function Inner({
             vData,
             variantLocalDraftId,
             draftId,
-            step ?? "variant-info"
+            resumeStep
           );
         } else {
+          // A draft she saved to her account and opens again counts as hers:
+          // she pressed Save on it, so no field is marked as a proposal.
           const gData: MultiGuide = {
             localDraftId: createLocalDraftId(),
             revisionId: draftId,
@@ -733,7 +737,7 @@ function Inner({
             },
             gData.localDraftId,
             draftId,
-            step ?? "guide-info"
+            resumeStep
           );
         }
 
@@ -743,11 +747,7 @@ function Inner({
 
         setAutosaveReady(true);
 
-        requestAnimationFrame(() =>
-          stepper.goTo(
-            step ?? (data.is_variant ? "variant-info" : "guide-info")
-          )
-        );
+        requestAnimationFrame(() => stepper.goTo(resumeStep));
       })
       .catch(() => {
         setRevisionId(null);
@@ -811,40 +811,58 @@ function Inner({
     return () => controller.abort();
   }, []);
 
-  // The text each guide last asked proposals for: Check asks once per text.
-  const askedProposals = useRef(new Map<string, string>());
+  // The text each guide last asked proposals about: Check asks once per text.
+  // A failed ask is forgotten when she leaves Check, so her next visit asks
+  // again.
+  const askedProposals = useRef(
+    new Map<string, { title: string; body: string; failed: boolean }>()
+  );
+  const {
+    localDraftId: activeLocalDraftId,
+    title: activeTitle,
+    body: activeBody,
+  } = activeGuide;
 
   useEffect(() => {
-    if (type !== "guide" || activeStep !== "guide-check") return;
+    const asked = askedProposals.current;
 
-    const id = activeGuide.localDraftId;
-    const text = proposalText(activeGuide);
-    const asked = JSON.stringify(text);
-    if (askedProposals.current.get(id) === asked) return;
-    askedProposals.current.set(id, asked);
+    if (type !== "guide" || activeStep !== "guide-check") {
+      for (const [id, ask] of asked) if (ask.failed) asked.delete(id);
+      return;
+    }
 
-    getGuideProposals(text).then(
-      (proposals) => {
-        // "none": no search answered, so there is nothing to propose.
-        if (proposals.engine === "none") return;
+    if (!activeTitle.trim() && !activeBody.trim()) return;
 
+    const last = asked.get(activeLocalDraftId);
+    if (last && last.title === activeTitle && last.body === activeBody) return;
+
+    const ask = { title: activeTitle, body: activeBody, failed: false };
+    asked.set(activeLocalDraftId, ask);
+
+    getGuideProposals(proposalText(ask)).then(
+      (proposals) =>
         setGuideContData((prev) =>
           prev.map((guide) =>
-            guide.localDraftId === id &&
-            JSON.stringify(proposalText(guide)) === asked
+            guide.localDraftId === activeLocalDraftId &&
+            guide.title === ask.title &&
+            guide.body === ask.body
               ? withProposals(guide, proposals)
               : guide
           )
-        );
-      },
-      // Without an answer the fields stay hers; the next visit asks again.
+        ),
+      // Without an answer the fields stay as they are.
       () => {
-        if (askedProposals.current.get(id) === asked) {
-          askedProposals.current.delete(id);
-        }
+        ask.failed = true;
       }
     );
-  }, [type, activeStep, activeGuide]);
+  }, [
+    type,
+    activeStep,
+    activeLocalDraftId,
+    activeTitle,
+    activeBody,
+    setGuideContData,
+  ]);
 
   // Guides whose send stopped on an empty field: their fields stay marked
   // until filled.
@@ -858,8 +876,7 @@ function Inner({
     ? new Set(missingGuideFields(activeGuide))
     : undefined;
 
-  // The open guide's fields are checked before the send dialog opens.
-  const checkGuideBeforeSend = () => {
+  const checkAndMarkActiveGuide = () => {
     if (missingGuideFields(activeGuide).length === 0) return true;
 
     markToFill(activeGuide.localDraftId);
@@ -1251,34 +1268,35 @@ function Inner({
     return `Your guide currently has ${wordCount.toLocaleString()} words. Please reduce it to ${MAX_WORD_COUNT.toLocaleString()} words or fewer.`;
   };
 
-  // A null reason means the server found an empty field: the guide's own
-  // fields show which one.
-  type SubmitOutcome = { ok: true } | { ok: false; reason: string | null };
+  type SubmitOutcome =
+    | { kind: "sent" }
+    | { kind: "emptyFields" }
+    | { kind: "refused"; reason: string };
 
   // per-guide outcome without interrupting batch
   const submitGuide = async (guide: MultiGuide): Promise<SubmitOutcome> => {
     const overLimit = wordLimitMessage(guide);
 
     if (overLimit) {
-      return { ok: false, reason: overLimit };
+      return { kind: "refused", reason: overLimit };
     }
 
     try {
       const id = await persistGuide(guide);
       await submitRevision(id);
 
-      return { ok: true };
+      return { kind: "sent" };
     } catch (e) {
       if (
         e instanceof ApiError &&
         e.status === 422 &&
         missingGuideFields(guide).length > 0
       ) {
-        return { ok: false, reason: null };
+        return { kind: "emptyFields" };
       }
 
       return {
-        ok: false,
+        kind: "refused",
         reason: e instanceof Error ? e.message : "Could not submit",
       };
     }
@@ -1292,13 +1310,13 @@ function Inner({
       const label = guide.title.trim() || "Untitled guide";
       const outcome = await submitGuide(guide);
 
-      if (outcome.ok) {
+      if (outcome.kind === "sent") {
         submitted.add(guide.localDraftId);
         toast.success(`Submitted for review: ${label}`);
         continue;
       }
 
-      if (outcome.reason === null) {
+      if (outcome.kind === "emptyFields") {
         markToFill(guide.localDraftId);
         continue;
       }
@@ -1473,7 +1491,7 @@ function Inner({
           onUploadImage={uploadGuideImage}
           onSaveDraft={saveDraft}
           onPublish={publish}
-          canPublish={checkGuideBeforeSend}
+          checkAndMarkFields={checkAndMarkActiveGuide}
           invalidFields={invalidGuideFields}
           onBackToWrite={() => stepper.goTo("guide-info")}
           submitting={submitting}

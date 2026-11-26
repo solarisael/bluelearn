@@ -37,9 +37,9 @@ type PropTypes = {
   isSynced?: boolean;
   onSaveDraft?: () => void | boolean | Promise<void | boolean>;
   onPublish?: () => void;
-  // Asked when Submit is pressed. False keeps the dialog closed; the step
-  // shows what is missing.
-  canPublish?: () => boolean;
+  // Asked when Submit is pressed. False keeps the dialog closed; it marks
+  // what is missing.
+  checkAndMarkFields?: () => boolean;
   guides?: Array<GuideListItem>;
   existingGuideBaseIds?: Array<string>;
   onAddGuideNodes?: (
@@ -128,7 +128,7 @@ export const StepperActionHeader = ({
   hideGuidelines,
   onSaveDraft,
   onPublish,
-  canPublish,
+  checkAndMarkFields,
   guides = [],
   existingGuideBaseIds = [],
   onAddGuideNodes,
@@ -147,7 +147,7 @@ export const StepperActionHeader = ({
     setOpenAddGuideNodeModal((open) => !open);
   const handleSubmit = () => setShowSubmitModal(!showSubmitModal);
   const submit = () => {
-    if (canPublish && !canPublish()) return;
+    if (checkAndMarkFields && !checkAndMarkFields()) return;
 
     if (confirmBeforePublish) {
       handleSubmit();

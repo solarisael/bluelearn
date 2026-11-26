@@ -91,7 +91,7 @@ describe("contributionStorage", () => {
       type: "guide",
       data: sampleGuide,
       revisionId: "rev-123",
-      step: "guide-details",
+      step: "guide-check",
       updatedAt: Date.now(),
     });
 
@@ -101,7 +101,7 @@ describe("contributionStorage", () => {
     expect(stored).not.toBeNull();
     expect(stored?.data.title).toBe("Understanding Persistent State");
     expect(stored?.revisionId).toBe("rev-123");
-    expect(stored?.step).toBe("guide-details");
+    expect(stored?.step).toBe("guide-check");
   });
 
   it.each([
@@ -255,7 +255,7 @@ describe("contributionStorage", () => {
       {
         initialProps: {
           data: initialData,
-          step: "guide-details",
+          step: "guide-check",
         },
       }
     );
@@ -280,7 +280,7 @@ describe("contributionStorage", () => {
     };
     rerender({
       data: updatedData1,
-      step: "guide-details",
+      step: "guide-check",
     });
 
     // Not yet updated before delay

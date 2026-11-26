@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-import type {
-  ContributionType,
-  GuideContribution,
-} from "@/types/contributions";
-import type { FieldSources, RequiredGuideField } from "@/lib/guideCheck";
+import type { ContributionType } from "@/types/contributions";
+import type { CheckedGuide, RequiredGuideField } from "@/lib/guideCheck";
 
 import { StepperActionHeader } from "@/components/contribute/StepperActionHeader";
 import { Content } from "@/components/contribute/steps/Content";
@@ -30,10 +27,9 @@ type GuideOption = {
  * a guide currently being edited inside the local multi-guide contribution session
  * each guide has its own localDraftId - EACH guide is an independent draft in the db
  */
-export type GuideWithId = GuideContribution & {
+export type GuideWithId = CheckedGuide & {
   localDraftId: string;
   revisionId: string | null;
-  sources?: FieldSources;
 };
 
 type PropTypes = {
@@ -63,8 +59,7 @@ type PropTypes = {
 
   onSaveDraft: () => void;
   onPublish: () => void;
-  // False when the active guide misses a field; its marks then show.
-  canPublish: () => boolean;
+  checkAndMarkFields: () => boolean;
   invalidFields?: ReadonlySet<RequiredGuideField>;
   onBackToWrite: () => void;
   submitting?: boolean;
@@ -104,7 +99,7 @@ export const GuideInfo = ({
   onUploadImage,
   onSaveDraft,
   onPublish,
-  canPublish,
+  checkAndMarkFields,
   invalidFields,
   onBackToWrite,
   submitting,
@@ -189,8 +184,8 @@ export const GuideInfo = ({
           guideCount={guides.length}
           onSaveDraft={onSaveDraft}
           onPublish={onPublish}
-          canPublish={() => {
-            if (canPublish()) return true;
+          checkAndMarkFields={() => {
+            if (checkAndMarkFields()) return true;
 
             setStoppedSends((count) => count + 1);
             return false;

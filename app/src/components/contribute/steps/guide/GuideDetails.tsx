@@ -21,7 +21,6 @@ import { Combobox } from "@/components/ui/combobox";
 import { Separator } from "@/components/ui/separator";
 import { DisclaimersField } from "@/components/contribute/DisclaimersField";
 import { ReadFirstField } from "@/components/contribute/steps/guide/ReadFirstField";
-import { cn } from "@/lib/utils";
 
 type SubjectOption = {
   id: string;
@@ -32,17 +31,6 @@ type GuideOption = {
   slug: string | null;
   title: string | null;
   summary: string | null;
-};
-
-/**
- * A guide being edited inside the contribution flow.
- *
- * localDraftId identifies the guide locally in this browser.
- * revisionId identifies its server-side revision, if one exists.
- */
-export type GuideWithId = GuideContribution & {
-  localDraftId: string;
-  revisionId: string | null;
 };
 
 type PropTypes = {
@@ -108,7 +96,7 @@ export const GuideDetails = ({
       <FieldGroup>
         <div className="py-2">
           <div className="py-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="flex font-mono text-[14px] tracking-[0.08em] text-muted-foreground uppercase">
                 Subjects
                 <span className="ml-1 self-start text-[0.9em] leading-none text-destructive">
@@ -261,7 +249,7 @@ export const GuideDetails = ({
 
         <Field className="space-y-2">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <FieldLabel
                 htmlFor="summary"
                 required
@@ -327,10 +315,13 @@ export const GuideDetails = ({
             <Field className="grid grid-cols-2 gap-2 lg:grid-cols-4">
               <button
                 type="button"
-                className={cn(
-                  "mono-micro rounded-full border border-badge-border p-3 tracking-[0.08em] text-badge-foreground sm:p-4",
-                  guideContData.type === "theoretical" && "bg-badge"
-                )}
+                className="mono-micro rounded-full border border-badge-border p-3 tracking-[0.08em] text-badge-foreground sm:p-4"
+                style={{
+                  backgroundColor:
+                    guideContData.type === "theoretical"
+                      ? "var(--badge-bg)"
+                      : "var(--muted-bg)",
+                }}
                 onClick={() => onGuideChange({ type: "theoretical" })}
               >
                 Theoretical
@@ -338,10 +329,13 @@ export const GuideDetails = ({
 
               <button
                 type="button"
-                className={cn(
-                  "mono-micro rounded-full border border-badge-border p-3 tracking-[0.08em] text-badge-foreground sm:p-4",
-                  guideContData.type === "practical" && "bg-badge"
-                )}
+                className="mono-micro rounded-full border border-badge-border p-3 tracking-[0.08em] text-badge-foreground sm:p-4"
+                style={{
+                  backgroundColor:
+                    guideContData.type === "practical"
+                      ? "var(--badge-bg)"
+                      : "var(--muted-bg)",
+                }}
                 onClick={() => onGuideChange({ type: "practical" })}
               >
                 Practical
