@@ -41,6 +41,17 @@ type GuideGraphProps = {
   showFitView?: boolean;
 };
 
+// Changes whenever a card moves or xyflow measures a new size along either
+// axis, so the view refits to what is drawn. Hover and other data do not count.
+export function layoutSignature(nodes: Array<Node>) {
+  return nodes
+    .map(
+      (n) =>
+        `${n.id}:${n.position.x}:${n.position.y}:${n.measured?.width}:${n.measured?.height}`
+    )
+    .join("|");
+}
+
 // The provider hoists the xyflow store above the graph, so fitView is callable
 // from the first render instead of waiting on onInit.
 export function GuideGraph(props: GuideGraphProps) {
@@ -103,20 +114,13 @@ function Graph({
 
   const { fitView } = useReactFlow();
   const { theme } = useTheme();
-  const layoutSignature = isLayoutSettled
-    ? nodes
-        .map(
-          (n) =>
-            `${n.id}:${n.position.x}:${n.position.y}:${n.measured?.width}:${n.measured?.height}`
-        )
-        .join("|")
-    : null;
+  const refitKey = isLayoutSettled ? layoutSignature(nodes) : null;
 
   useEffect(() => {
-    if (!layoutSignature) return;
+    if (!refitKey) return;
 
     void fitView();
-  }, [layoutSignature, fitView]);
+  }, [refitKey, fitView]);
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -129,7 +133,7 @@ function Graph({
   return (
     <div
       className={`relative h-full min-h-[500px] w-full transition-opacity duration-150 ${
-        layoutSignature ? "opacity-100" : "opacity-0"
+        refitKey ? "opacity-100" : "opacity-0"
       }`}
     >
       <ReactFlow

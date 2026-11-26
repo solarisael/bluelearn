@@ -3,7 +3,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as XyflowReact from "@xyflow/react";
 import type { Walkthrough } from "@bluelearn/schemas";
-import { GuideGraph } from "@/components/graph/GuideGraph";
+import {
+  GuideGraph,
+  layoutSignature,
+} from "@/components/graph/GuideGraph";
 import { WalkthroughGraph } from "@/components/graph/WalkthroughGraph";
 
 // Mock @xyflow/react to inspect the props passed to Controls and avoid DOM layout measurements in jsdom
@@ -15,8 +18,23 @@ vi.mock("@xyflow/react", async () => {
     ReactFlowProvider: ({ children }: { children: React.ReactNode }) => (
       <div>{children}</div>
     ),
-    ReactFlow: ({ children }: { children: React.ReactNode }) => (
-      <div data-testid="react-flow">{children}</div>
+    ReactFlow: ({
+      children,
+      nodes,
+    }: {
+      children: React.ReactNode;
+      nodes: Array<{ id: string; position: { x: number; y: number } }>;
+    }) => (
+      <div data-testid="react-flow">
+        {nodes.map((node) => (
+          <div
+            key={node.id}
+            data-testid={`node-${node.id}`}
+            data-position={`${node.position.x},${node.position.y}`}
+          />
+        ))}
+        {children}
+      </div>
     ),
     Panel: ({
       children,
@@ -32,8 +50,6 @@ vi.mock("@xyflow/react", async () => {
     useReactFlow: () => ({
       fitView: vi.fn(),
     }),
-    useNodesState: () => [[], vi.fn(), vi.fn()],
-    useEdgesState: () => [[], vi.fn(), vi.fn()],
   };
 });
 
@@ -41,23 +57,16 @@ vi.mock("@/lib/themeProvider", () => ({
   useTheme: () => ({ theme: "light" }),
 }));
 
-vi.mock("../useGraphLayout", () => ({
-  useGraphLayout: () => ({
-    nodes: [],
-    edges: [],
-    onNodesChange: vi.fn(),
-    onEdgesChange: vi.fn(),
-    isLayoutSettled: true,
-  }),
-}));
-
 // jsdom has no matchMedia; GuideGraph asks it whether the screen is wide.
-window.matchMedia = () =>
-  ({
-    matches: true,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }) as unknown as MediaQueryList;
+function showScreen(wide: boolean) {
+  window.matchMedia = () =>
+    ({
+      matches: wide,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }) as unknown as MediaQueryList;
+}
+showScreen(true);
 
 const mockWalkthroughData: Walkthrough = {
   nodes: [
@@ -206,5 +215,87 @@ describe("GuideGraph Controls & Fullscreen", () => {
     );
 
     expect(screen.queryByRole("button", { name: /fullscreen/i })).toBeNull();
+  });
+});
+
+describe("GuideGraph direction", () => {
+  afterEach(() => {
+    cleanup();
+    showScreen(true);
+  });
+
+  const prerequisiteAndGuide: Walkthrough = {
+    nodes: [
+      ...mockWalkthroughData.nodes,
+      {
+        id: "node-2",
+        slug: "calc-limits",
+        title: "Limits",
+        level: 1,
+        summary: null,
+        duration_minutes: 10,
+        tags: [],
+      },
+    ],
+    edges: [{ from_id: "node-1", to_id: "node-2" }],
+  };
+
+  const positionOf = (slug: string) => {
+    const [x, y] = screen
+      .getByTestId(`node-${slug}`)
+      .dataset.position!.split(",")
+      .map(Number);
+    return { x, y };
+  };
+
+  it.each([
+    [true, "x", "y"],
+    [false, "y", "x"],
+  ] as const)(
+    "lays a prerequisite before the guide that needs it in the screen's reading direction (wide screen: %s, first on %s)",
+    async (wide, levelAxis, acrossAxis) => {
+      showScreen(wide);
+      render(
+        <GuideGraph
+          walkthroughData={prerequisiteAndGuide}
+          targetSlug="calc-limits"
+          hoveredGuide={null}
+          onHoverGuide={vi.fn()}
+          nodeType="walkthroughNode"
+          nodeTypes={{}}
+        />
+      );
+
+      await screen.findByTestId("node-calc-limits");
+      expect(positionOf("calc-intro")[levelAxis]).toBeLessThan(
+        positionOf("calc-limits")[levelAxis]
+      );
+      expect(positionOf("calc-intro")[acrossAxis]).toBe(
+        positionOf("calc-limits")[acrossAxis]
+      );
+    }
+  );
+});
+
+describe("layoutSignature", () => {
+  const card = {
+    id: "calc-intro",
+    position: { x: 0, y: 0 },
+    measured: { width: 320, height: 120 },
+    data: { isHovered: false },
+  };
+
+  it("changes when only a card's y or only its measured height changes, and not when only its data does", () => {
+    const before = layoutSignature([card]);
+
+    expect(layoutSignature([{ ...card, position: { x: 0, y: 40 } }])).not.toBe(
+      before
+    );
+    expect(
+      layoutSignature([{ ...card, measured: { width: 320, height: 160 } }])
+    ).not.toBe(before);
+    expect(layoutSignature([{ ...card, data: { isHovered: true } }])).toBe(
+      before
+    );
   });
 });

@@ -26,6 +26,7 @@ const NO_NODE_STATE = (): NodeState => ({});
 
 const EDGE_COLOR = "var(--muted-foreground)";
 const DIMMED_EDGE_COLOR = "var(--border)";
+const LIT_EDGE_COLOR = "var(--brand-bright-blue)";
 
 type UseGraphLayoutProps = {
   walkthroughData: Walkthrough;
@@ -301,7 +302,7 @@ export function useGraphLayout({
           const strokeColor = isDimmed
             ? DIMMED_EDGE_COLOR
             : hoveredGuide
-              ? "#3b82f6"
+              ? LIT_EDGE_COLOR
               : EDGE_COLOR;
           const strokeWidth = hoveredGuide && !isDimmed ? 3 : 2;
           const animated = hoveredGuide !== null && !isDimmed;

@@ -43,7 +43,7 @@ export function gridPoint(
   direction: GraphDirection,
   { level, across }: { level: number; across: number }
 ) {
-  return direction === "horizontal"
+  return LEVEL_AXIS[direction] === "x"
     ? { x: level, y: across }
     : { x: across, y: level };
 }

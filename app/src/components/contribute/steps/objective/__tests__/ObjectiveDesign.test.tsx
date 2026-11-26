@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
@@ -122,10 +123,16 @@ vi.mock("@xyflow/react", async () => {
                 Drag {node.id}
               </button>
               <button onClick={() => moveBy(-400, -400)}>
-                Pull {node.id} across
+                Pull {node.id} back
               </button>
-              <button onClick={() => moveBy(40, 10)}>
-                Nudge {node.id} along
+              <button onClick={() => moveBy(400, 400)}>
+                Pull {node.id} forward
+              </button>
+              <button onClick={() => moveBy(40, 0)}>
+                Nudge {node.id} on x
+              </button>
+              <button onClick={() => moveBy(0, 40)}>
+                Nudge {node.id} on y
               </button>
               {(["source", "target"] as const).map((dot) => {
                 const fromHandle = { type: dot };
@@ -170,7 +177,9 @@ vi.mock("@xyflow/react", async () => {
     ),
     Background: () => null,
     Controls: () => null,
-    Handle: () => null,
+    Handle: ({ type, position }: { type: string; position: string }) => (
+      <span data-testid={`${type}-handle`} data-side={position} />
+    ),
   };
 });
 
@@ -388,24 +397,37 @@ describe("ObjectiveDesign", () => {
     }
   );
 
-  it.each([true, false])(
-    "draws every edge, and the line that follows a new connection, with square corners (wide screen: %s)",
-    (wide) => {
-      showScreen(wide);
-      render(
-        <DesignWithState
-          initial={{
-            nodes: [LOOPS, RECURSION_GUIDE],
-            edges: [
-              { id: drawnEdgeId("n1", "n2"), source: "n1", target: "n2" },
-            ],
-          }}
-        />
-      );
-      const flow = screen.getByTestId("react-flow");
+  it("draws every edge, and the line that follows a new connection, with square corners", () => {
+    render(
+      <DesignWithState
+        initial={{
+          nodes: [LOOPS, RECURSION_GUIDE],
+          edges: [{ id: drawnEdgeId("n1", "n2"), source: "n1", target: "n2" }],
+        }}
+      />
+    );
+    const flow = screen.getByTestId("react-flow");
 
-      expect(flow.dataset.edgeTypes).toBe("step");
-      expect(flow.dataset.connectionLine).toBe("step");
+    expect(flow.dataset.edgeTypes).toBe("step");
+    expect(flow.dataset.connectionLine).toBe("step");
+  });
+
+  it.each([
+    [true, "left", "right"],
+    [false, "top", "bottom"],
+  ] as const)(
+    "gives each card the dots of the current direction (wide screen: %s, in on the %s, out on the %s)",
+    (wide, inSide, outSide) => {
+      showScreen(wide);
+      renderDesign({ nodes: [LOOPS], edges: [] });
+      const card = screen.getByTestId("node-n1");
+
+      expect(within(card).getByTestId("target-handle").dataset.side).toBe(
+        inSide
+      );
+      expect(within(card).getByTestId("source-handle").dataset.side).toBe(
+        outSide
+      );
     }
   );
 
@@ -465,41 +487,70 @@ describe("ObjectiveDesign", () => {
     expect(positionOf("Loops").x).toBeLessThan(positionOf("Recursion").x);
   });
 
-  // The pull crosses into the next level whichever axis the levels lie on.
+  // A pull of 400 reaches past the neighbouring level whichever axis the levels
+  // lie on, so only the hold keeps the card nearer its own slot.
   it.each([
     [true, "x", "y"],
     [false, "y", "x"],
   ] as const)(
-    "holds a node pulled toward another level inside its own, and returns it on release (wide screen: %s, held on %s)",
+    "holds a node pulled toward the previous or the next level nearer its own, and returns it on release (wide screen: %s, held on %s)",
     (wide, levelAxis, acrossAxis) => {
+      showScreen(wide);
+      render(
+        <DesignWithState
+          initial={{
+            nodes: [LOOPS, RECURSION_GUIDE],
+            edges: [
+              { id: drawnEdgeId("n1", "n2"), source: "n1", target: "n2" },
+            ],
+          }}
+        />
+      );
+      const slot = positionOf("Loops");
+      const levelGap = positionOf("Recursion")[levelAxis] - slot[levelAxis];
+      expect(levelGap).toBeGreaterThan(0);
+
+      const held = (["back", "forward"] as const).map((way) => {
+        fireEvent.click(screen.getByRole("button", { name: `Pull n1 ${way}` }));
+        const pulled = positionOf("Loops");
+        expect(pulled[acrossAxis]).toBe(
+          slot[acrossAxis] + (way === "back" ? -400 : 400)
+        );
+        const distance = Math.abs(pulled[levelAxis] - slot[levelAxis]);
+
+        fireEvent.click(screen.getByRole("button", { name: "Drag n1" }));
+        expect(positionOf("Loops")).toEqual(slot);
+        return distance;
+      });
+
+      expect(held[0]).toBeGreaterThan(0);
+      expect(held[0]).toBeLessThan(levelGap / 2);
+      expect(held[1]).toBe(held[0]);
+    }
+  );
+
+  it.each([
+    [true, "y"],
+    [false, "x"],
+  ] as const)(
+    "follows a nudge along the card's own level while dragging, and returns it on release (wide screen: %s, along %s)",
+    (wide, alongAxis) => {
       showScreen(wide);
       render(<DesignWithState initial={{ nodes: [LOOPS], edges: [] }} />);
       const slot = positionOf("Loops");
-      const pull = { x: -400, y: -400 };
 
-      fireEvent.click(screen.getByRole("button", { name: "Pull n1 across" }));
-      const pulled = positionOf("Loops");
-      expect(pulled[acrossAxis]).toBe(slot[acrossAxis] + pull[acrossAxis]);
-      expect(Math.abs(pulled[levelAxis] - slot[levelAxis])).toBeLessThan(
-        Math.abs(pull[levelAxis])
+      fireEvent.click(
+        screen.getByRole("button", { name: `Nudge n1 on ${alongAxis}` })
       );
-      expect(pulled[levelAxis]).not.toBe(slot[levelAxis]);
+      expect(positionOf("Loops")).toEqual({
+        ...slot,
+        [alongAxis]: slot[alongAxis] + 40,
+      });
 
       fireEvent.click(screen.getByRole("button", { name: "Drag n1" }));
       expect(positionOf("Loops")).toEqual(slot);
     }
   );
-
-  it("follows a nudge inside the row while dragging, and returns it on release", () => {
-    render(<DesignWithState initial={{ nodes: [LOOPS], edges: [] }} />);
-    const slot = positionOf("Loops");
-
-    fireEvent.click(screen.getByRole("button", { name: "Nudge n1 along" }));
-    expect(positionOf("Loops")).toEqual({ x: slot.x + 40, y: slot.y + 10 });
-
-    fireEvent.click(screen.getByRole("button", { name: "Drag n1" }));
-    expect(positionOf("Loops")).toEqual(slot);
-  });
 
   const RECURSION_GUIDE: ObjectiveGraphNode = {
     id: "n2",

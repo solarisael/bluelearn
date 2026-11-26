@@ -75,7 +75,9 @@ export function GuideGraphNode({
   if (isRequest) border = "border-dashed border-foreground/60";
 
   const width = fixedWidth ? "w-[260px]" : "w-max min-w-[260px]";
-  const titleWrap = fixedWidth ? "" : "whitespace-nowrap";
+  // The canvas stacks cards a fixed distance apart, so a long title or request
+  // summary is clamped rather than grown into the next card.
+  const titleWrap = fixedWidth ? "line-clamp-2" : "whitespace-nowrap";
   const glow =
     focusOnHover && isHovered
       ? "ring-2 ring-brand-bright-blue shadow-[0_0_16px_0] shadow-brand-bright-blue/40"
@@ -109,7 +111,7 @@ export function GuideGraphNode({
                 {title}
               </h3>
               {isRequest && summary && (
-                <p className={`text-sm ${label}`}>{summary}</p>
+                <p className={`line-clamp-2 text-sm ${label}`}>{summary}</p>
               )}
             </div>
           </div>
