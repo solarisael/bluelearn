@@ -114,20 +114,40 @@ vi.mock("@/components/graph/GuidePlaceMap", () => ({
   GuidePlaceMap: () => null,
 }));
 
-// The rich editor needs a real browser; this stand-in keeps its writing surface.
-vi.mock("@/components/contribute/editor/Editor", () => ({
-  default: ({ value }: { value?: string }) => (
-    <div
-      role="textbox"
-      aria-label="Guide body"
-      contentEditable
-      suppressContentEditableWarning
-      tabIndex={0}
-    >
-      {value}
-    </div>
-  ),
-}));
+// The rich editor needs a real browser; this stand-in keeps its writing
+// surface, and takes the cursor when it opens with autoFocus, as the real one does.
+vi.mock("@/components/contribute/editor/Editor", async () => {
+  const { useEffect, useRef } = await import("react");
+
+  return {
+    default: ({
+      value,
+      autoFocus,
+    }: {
+      value?: string;
+      autoFocus?: boolean;
+    }) => {
+      const surface = useRef<HTMLDivElement>(null);
+
+      useEffect(() => {
+        if (autoFocus) surface.current?.focus();
+      }, [autoFocus]);
+
+      return (
+        <div
+          ref={surface}
+          role="textbox"
+          aria-label="Guide body"
+          contentEditable
+          suppressContentEditableWarning
+          tabIndex={0}
+        >
+          {value}
+        </div>
+      );
+    },
+  };
+});
 
 type SentRequest = {
   method: string;
