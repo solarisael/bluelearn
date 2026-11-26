@@ -13,8 +13,7 @@ import type { GuideContribution } from "@/types/contributions";
 
 import { GuideDetails } from "@/components/contribute/steps/guide/GuideDetails";
 
-// jsdom has no matchMedia, which the read-first map asks for the screen width;
-// its own tests and GuideDetailsPlaceMap.test.tsx cover it.
+// These tests are not about the read-first map, which needs a browser's layout.
 vi.mock("@/components/graph/GuidePlaceMap", () => ({
   GuidePlaceMap: () => null,
 }));

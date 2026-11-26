@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -91,14 +92,22 @@ vi.mock("@/lib/supabase", () => ({
   },
 }));
 
-// jsdom has no matchMedia; the map asks it whether the screen is wide.
+// jsdom has no matchMedia; the map asks it whether the screen is wide. The
+// returned function resizes the window across that width.
 function showScreen(wide: boolean) {
+  const listeners = new Set<() => void>();
   window.matchMedia = () =>
     ({
       matches: wide,
-      addEventListener: () => {},
-      removeEventListener: () => {},
+      addEventListener: (_: string, listener: () => void) =>
+        listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) =>
+        listeners.delete(listener),
     }) as unknown as MediaQueryList;
+  return (nowWide: boolean) => {
+    wide = nowWide;
+    listeners.forEach((listener) => listener());
+  };
 }
 
 const limits: GuideReference = { slug: "limits", title: "Limits" };
@@ -186,7 +195,8 @@ describe("GuidePlaceMap", () => {
       />
     );
 
-    expect(screen.getByRole("heading", { name: "Read first" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Read first map" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Read first" })).toBeNull();
     expect(titles()).toEqual([
       "Limits",
       "Vectors",
@@ -500,15 +510,14 @@ describe("GuidePlaceMap", () => {
 
     render(<Harness />);
 
-    removeControl("Limits").focus();
-    fireEvent.click(removeControl("Limits"));
-    expect(document.activeElement).toBe(removeControl("Vectors"));
-
-    removeControl("Sets").focus();
-    fireEvent.click(removeControl("Sets"));
-    expect(document.activeElement).toBe(removeControl("Vectors"));
-
+    removeControl("Vectors").focus();
     fireEvent.click(removeControl("Vectors"));
+    expect(document.activeElement).toBe(removeControl("Sets"));
+
+    fireEvent.click(removeControl("Sets"));
+    expect(document.activeElement).toBe(removeControl("Limits"));
+
+    fireEvent.click(removeControl("Limits"));
     expect(removeControls()).toHaveLength(0);
     expect(document.activeElement).toBe(
       screen.getByRole("group", { name: "Read first map" })
@@ -528,28 +537,52 @@ describe("GuidePlaceMap", () => {
     expect(removeControls()).toHaveLength(0);
   });
 
-  it.each([
-    [true, "x"],
-    [false, "y"],
-  ] as const)(
-    "reads from the start: deeper, then chosen, then her guide (wide screen: %s, along %s)",
-    async (wide, levelAxis) => {
-      showScreen(wide);
-      pages = { limits: { status: 200, needs: [sets] } };
+  it("reads from the start, left to right: deeper, then chosen, then her guide", async () => {
+    pages = { limits: { status: 200, needs: [sets] } };
 
-      render(
-        <GuidePlaceMap title="Derivatives" readFirst={[limits]} missing={[]} />
-      );
-      await waitFor(() => expect(cardNamed("Sets")).toBeDefined());
+    render(
+      <GuidePlaceMap title="Derivatives" readFirst={[limits]} missing={[]} />
+    );
+    await waitFor(() => expect(cardNamed("Sets")).toBeDefined());
 
-      const along = (title: string) => {
-        const [x, y] = cardNamed(title)!
-          .dataset.position!.split(",")
-          .map(Number);
-        return levelAxis === "x" ? x : y;
-      };
-      expect(along("Sets")).toBeLessThan(along("Limits"));
-      expect(along("Limits")).toBeLessThan(along("Derivatives"));
-    }
-  );
+    const along = (title: string) =>
+      Number(cardNamed(title)!.dataset.position!.split(",")[0]);
+    expect(along("Sets")).toBeLessThan(along("Limits"));
+    expect(along("Limits")).toBeLessThan(along("Derivatives"));
+  });
+
+  it("is not drawn and asks for nothing on a narrow screen, and follows the window across the width", async () => {
+    const resize = showScreen(false);
+    pages = { limits: { status: 200, needs: [sets] } };
+
+    render(
+      <GuidePlaceMap
+        title="Derivatives"
+        readFirst={[limits]}
+        missing={[{ title: "Epsilon proofs" }]}
+      />
+    );
+    await settle();
+
+    expect(screen.queryByRole("group", { name: "Read first map" })).toBeNull();
+    expect(cards()).toEqual([]);
+    expect(asked).toEqual([]);
+
+    act(() => resize(true));
+
+    await waitFor(() => expect(cardNamed("Sets")).toBeDefined());
+    expect(screen.getByRole("group", { name: "Read first map" })).toBeTruthy();
+    expect(titles()).toEqual([
+      "Sets",
+      "Limits",
+      "Epsilon proofs",
+      "Derivatives",
+    ]);
+    expect(asked.map((request) => request.slug)).toEqual(["limits"]);
+
+    act(() => resize(false));
+
+    expect(screen.queryByRole("group", { name: "Read first map" })).toBeNull();
+    expect(cards()).toEqual([]);
+  });
 });

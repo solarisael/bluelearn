@@ -59,8 +59,7 @@ vi.mock("@/lib/api/objectiveRevisions", () => ({
   updateObjectiveRevision: vi.fn(),
 }));
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
-// jsdom has no matchMedia, which the read-first map asks for the screen width;
-// its own tests cover it.
+// These tests are not about the read-first map, which needs a browser's layout.
 vi.mock("@/components/graph/GuidePlaceMap", () => ({
   GuidePlaceMap: () => null,
 }));

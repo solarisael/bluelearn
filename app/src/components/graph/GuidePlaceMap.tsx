@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type { GuideReference } from "@bluelearn/schemas";
 import type { GuidePlaceRole } from "@/lib/guidePlaceGraph";
@@ -13,6 +6,7 @@ import type { GraphNodeData } from "@/lib/useGraphLayout";
 import { GuideGraph } from "@/components/graph/GuideGraph";
 import { GuideGraphNode } from "@/components/graph/GuideGraphNode";
 import { getGuide } from "@/lib/api/guides";
+import { useGraphDirection } from "@/lib/graphDirection";
 import { TARGET_KEY, buildGuidePlaceGraph } from "@/lib/guidePlaceGraph";
 
 // The extras come from the map's getNodeState.
@@ -76,19 +70,20 @@ type GuidePlaceMapProps = {
   onRemove?: (slug: string) => void;
 };
 
-export function GuidePlaceMap({
-  title,
-  readFirst,
-  missing,
-  onRemove,
-}: GuidePlaceMapProps) {
-  const headingId = useId();
+// Drawn only where the graphs read left to right. Narrower, its cards shrink
+// past reading, so it is not drawn and asks for nothing.
+export function GuidePlaceMap(props: GuidePlaceMapProps) {
+  return useGraphDirection() === "horizontal" ? <PlaceMap {...props} /> : null;
+}
+
+function PlaceMap({ title, readFirst, missing, onRemove }: GuidePlaceMapProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const slugs = readFirst.map((guide) => guide.slug).join(" ");
   const needs = useNeeds(slugs);
 
   // Keyed on what the lists hold rather than on the lists themselves, so a
-  // caller may pass new lists on every render without a new layout.
+  // caller may pass new lists on every render without a new layout. The memo
+  // reads the lists back from that key, so it depends on nothing else.
   const lists = JSON.stringify([readFirst, missing]);
   const { walkthrough, roles, edgeLabel } = useMemo(() => {
     const [chosen, asked] = JSON.parse(lists) as [
@@ -139,11 +134,7 @@ export function GuidePlaceMap({
   );
 
   return (
-    <section aria-labelledby={headingId} className="space-y-2">
-      <h3 id={headingId} className="mono-micro text-muted-foreground">
-        Read first
-      </h3>
-
+    <div className="space-y-2">
       {readFirst.length === 0 && missing.length === 0 && (
         <p className="text-xs text-muted-foreground">
           Nothing to read first yet.
@@ -169,7 +160,7 @@ export function GuidePlaceMap({
           edgeLabel={edgeLabel}
         />
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -183,10 +174,10 @@ function useNeeds(slugs: string) {
     ReadonlyMap<string, Array<GuideReference>>
   >(() => new Map());
   const failed = useRef(new Set<string>());
-  const loading = useRef(new Map<string, AbortController>());
+  const inFlightRef = useRef(new Map<string, AbortController>());
 
   useEffect(() => {
-    const inFlight = loading.current;
+    const inFlight = inFlightRef.current;
     const chosen = new Set(slugs.split(" ").filter(Boolean));
 
     for (const [slug, controller] of inFlight) {
@@ -219,7 +210,7 @@ function useNeeds(slugs: string) {
   }, [slugs, needs]);
 
   useEffect(() => {
-    const inFlight = loading.current;
+    const inFlight = inFlightRef.current;
     return () => {
       for (const controller of inFlight.values()) controller.abort();
       inFlight.clear();

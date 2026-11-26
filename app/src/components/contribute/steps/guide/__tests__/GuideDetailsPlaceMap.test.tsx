@@ -93,13 +93,18 @@ const guides = [
 
 // Each guide's own page by slug; a missing slug is a 404.
 let pages: Record<string, { status: number; needs?: Array<GuideReference> }>;
+// Every path the step asked the API for.
+let asked: Array<string>;
+let wide: boolean;
 
 beforeEach(() => {
   pages = {};
+  asked = [];
+  wide = true;
   // jsdom has no matchMedia; the map asks it whether the screen is wide.
   window.matchMedia = () =>
     ({
-      matches: true,
+      matches: wide,
       addEventListener: () => {},
       removeEventListener: () => {},
     }) as unknown as MediaQueryList;
@@ -114,7 +119,9 @@ beforeEach(() => {
   );
   Element.prototype.scrollIntoView = () => {};
   vi.stubGlobal("fetch", (url: string) => {
-    const slug = new URL(url).pathname.replace("/guides/", "");
+    const path = new URL(url).pathname;
+    asked.push(path);
+    const slug = path.replace("/guides/", "");
     const page = pages[slug] ?? { status: 404 };
     return Promise.resolve(
       page.status === 200
@@ -254,4 +261,28 @@ describe("The read-first map on the Check step", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(document.querySelector("[data-sonner-toast]")).toBeNull();
   });
+
+  it.each([
+    { width: "wide", isWide: true, maps: 1, requests: ["/guides/limits"] },
+    { width: "narrow", isWide: false, maps: 0, requests: [] },
+  ])(
+    "on a $width screen keeps the picked guide, and draws the map and asks for its page only where the map can be read",
+    async ({ isWide, maps, requests }) => {
+      wide = isWide;
+      pages = { limits: { status: 200, needs: [algebra] } };
+
+      render(<Harness />);
+      fireEvent.click(
+        within(picker()).getByRole("button", { name: /select/i })
+      );
+      fireEvent.click(screen.getByRole("option", { name: "Limits" }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(pickerChips()).toEqual(["Remove Limits"]);
+      expect(
+        screen.queryAllByRole("group", { name: "Read first map" })
+      ).toHaveLength(maps);
+      expect(asked).toEqual(requests);
+    }
+  );
 });
