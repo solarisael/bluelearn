@@ -184,6 +184,23 @@ export const GuideReader = ({
             [rehypeSanitize, sanitizeSchema],
             rehypeKatex,
           ]}
+          remarkRehypeOptions={{
+            handlers: {
+              // One line break, as in the editor. The default handler also
+              // writes a newline after the `br`, which `white-space: pre-wrap`
+              // draws as an empty line.
+              break(state, node) {
+                const br = {
+                  type: "element" as const,
+                  tagName: "br",
+                  properties: {},
+                  children: [],
+                };
+                state.patch(node, br);
+                return state.applyData(node, br);
+              },
+            },
+          }}
           components={{
             h1: renderHeading(1),
             h2: renderHeading(2),

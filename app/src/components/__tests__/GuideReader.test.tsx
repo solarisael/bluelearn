@@ -33,39 +33,70 @@ function ownText(element: Element | null): Array<string> {
     .map((node) => node.textContent ?? "");
 }
 
+// The lines an element draws with `white-space: pre-wrap`: its own text, with
+// each `br` as one line break.
+function drawnLines(element: Element | null | undefined): string {
+  return [...(element?.childNodes ?? [])]
+    .map((node) => {
+      if (node.nodeName === "BR") return "\n";
+      return node.nodeType === Node.TEXT_NODE ? node.textContent : "";
+    })
+    .join("");
+}
+
 // Shapes the seeded guides do not contain: the body, the last element it
-// renders for the selector, and that element's text and line breaks.
+// renders for the selector, and the lines that element draws.
 const KEPT_AS_WRITTEN = [
-  ["spaces in a row", "a   b    c", "p", "a   b    c", 0],
-  ["a tab", "a\tb", "p", "a\tb", 0],
+  ["spaces in a row", "a   b    c", "p", "a   b    c"],
+  ["a tab", "a\tb", "p", "a\tb"],
   [
     "an old indented block",
     "Intro\n\n    line one\n        deeper  two\n    three",
     "p",
-    "    line one\ndeeper  two\nthree",
-    2,
+    "    line one\n\ndeeper  two\n\nthree",
   ],
   [
-    "a raw HTML paragraph with a newline",
-    "<p>a\nb   c</p>",
+    "an old indented block with a blank line",
+    "Intro\n\n    one\n\n    two",
     "p",
-    "a\nb   c",
-    0,
+    "    one\n\n\n\ntwo",
   ],
-  ["inline code with spaces", "x `a   b` y", "code", "a   b", 0],
-  ["a blockquote with spaces", "> a   b", "blockquote p", "a   b", 0],
-  ["a callout with spaces", ":::note\na   b\n:::", "p", "a   b", 0],
-  ["a table cell with spaces", "| A |\n| - |\n| a   b |", "td", "a   b", 0],
-  ["a soft break in a paragraph", "first\nsecond", "p", "first\nsecond", 0],
   [
-    "a soft break in a list item",
-    "* first\n  second",
-    "li",
-    "first\nsecond",
-    0,
+    "an old indented block after a list",
+    "- a\n\n<!-- -->\n\n    one\n    two",
+    "p",
+    "    one\n\ntwo",
   ],
-  ["a heading with spaces", "## a   b", "h2", "a   b", 0],
-  ["a hard break", "a\\\nb", "p", "a\nb", 1],
+  [
+    "an old indented block in a list item",
+    "- a\n\n      one\n      two",
+    "li p",
+    "    one\n\ntwo",
+  ],
+  ["a raw HTML paragraph with a newline", "<p>a\nb   c</p>", "p", "a\nb   c"],
+  ["a raw line break", "a<br>\nb", "p", "a\n\nb"],
+  ["inline code with spaces", "x `a   b` y", "code", "a   b"],
+  ["a blockquote with spaces", "> a   b", "blockquote p", "a   b"],
+  ["a callout with spaces", ":::note\na   b\n:::", "p", "a   b"],
+  ["a table cell with spaces", "| A |\n| - |\n| a   b |", "td", "a   b"],
+  ["a soft break in a paragraph", "first\nsecond", "p", "first\nsecond"],
+  ["a soft break in a list item", "* first\n  second", "li", "first\nsecond"],
+  ["a heading with spaces", "## a   b", "h2", "a   b"],
+] as const;
+
+// Each hard break draws one line break, as the editor shows it.
+const HARD_BREAKS = [
+  ["a backslash", "a\\\nb", "p", "a\nb"],
+  ["two spaces", "a  \nb", "p", "a\nb"],
+  ["two in a row", "a\\\n\\\nb", "p", "a\n\nb"],
+  ["a list item", "* a\\\n  b", "li", "a\nb"],
+  [
+    "a list item before its nested list",
+    "* a\\\n  b\n  1. c",
+    "ul > li",
+    "a\nb",
+  ],
+  ["a blockquote", "> a\\\n> b", "blockquote p", "a\nb"],
 ] as const;
 
 describe("GuideReader body", () => {
@@ -92,13 +123,43 @@ describe("GuideReader body", () => {
     expect(ownText(article.querySelector("li"))).toEqual(["\n"]);
   });
 
+  it("keeps the whitespace between the blocks of a quote outside a list", () => {
+    const article = renderBody("> a\n>\n> b");
+
+    expect(ownText(article.querySelector("blockquote"))).toEqual([
+      "\n",
+      "\n",
+      "\n",
+    ]);
+  });
+
   it.each(KEPT_AS_WRITTEN)(
     "keeps %s as written",
-    (_name, body, selector, text, lineBreaks) => {
+    (_name, body, selector, lines) => {
       const element = [...renderBody(body).querySelectorAll(selector)].at(-1);
 
-      expect(element?.textContent).toBe(text);
-      expect(element?.querySelectorAll("br")).toHaveLength(lineBreaks);
+      expect(drawnLines(element)).toBe(lines);
     }
   );
+
+  it.each(HARD_BREAKS)(
+    "draws a hard break in %s as one line break",
+    (_name, body, selector, lines) => {
+      const element = [...renderBody(body).querySelectorAll(selector)].at(-1);
+
+      expect(element?.querySelector("br")).not.toBeNull();
+      expect(drawnLines(element)).toBe(lines);
+    }
+  );
+
+  // The editor saves a stored hard break as a soft break at the first edit.
+  it("draws a hard break and the soft break the editor saves for it alike", () => {
+    const hard = renderBody("A\\\nB").querySelector("p");
+    const soft = renderBody("A\nB").querySelector("p");
+
+    expect(hard?.querySelector("br")).not.toBeNull();
+    expect(soft?.querySelector("br")).toBeNull();
+    expect(drawnLines(hard)).toBe("A\nB");
+    expect(drawnLines(soft)).toBe(drawnLines(hard));
+  });
 });

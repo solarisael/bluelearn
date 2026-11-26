@@ -12,18 +12,13 @@ export function remarkIndentedCodeAsParagraph() {
         const lines = (node.value || "").split("\n");
         const paragraphNode = {
           type: "paragraph",
-          children: lines.flatMap((line: string, i: number) => {
-            const nodes: Array<any> = [
-              {
-                type: "text",
-                value: `    ${line}`,
-              },
-            ];
-            if (i < lines.length - 1) {
-              nodes.push({ type: "break" });
-            }
-            return nodes;
-          }),
+          // A `break` draws one line break. The newline after it is part of the
+          // old code's text, which `white-space: pre-wrap` draws as an empty line.
+          children: lines.flatMap((line: string, i: number) =>
+            i === 0
+              ? [{ type: "text", value: `    ${line}` }]
+              : [{ type: "break" }, { type: "text", value: `\n    ${line}` }]
+          ),
         };
         parent.children.splice(index, 1, paragraphNode);
       }
