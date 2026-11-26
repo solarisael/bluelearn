@@ -182,7 +182,7 @@ const previewCard = () =>
 
 async function savedTargets() {
   updateObjectiveRevision.mockClear();
-  fireEvent.click(screen.getAllByRole("button", { name: /save drafts?/i })[0]);
+  fireEvent.click(screen.getAllByRole("button", { name: /^save draft$/i })[0]);
   await waitFor(() => expect(updateObjectiveRevision).toHaveBeenCalled());
 
   return updateObjectiveRevision.mock.lastCall?.[1].targets;

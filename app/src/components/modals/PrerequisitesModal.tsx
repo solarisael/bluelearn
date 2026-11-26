@@ -25,12 +25,12 @@ export function PrerequisitesModal({
     <BaseGuideModal
       open={open}
       onOpenChange={onOpenChange}
-      title="Prerequisites"
+      title="Read First"
       description="Guides worth reading before this one."
       isEmpty={prerequisites.length + requests.length === 0}
       emptyIcon={<ListChecks className="h-6 w-6" />}
       emptyTitle="None declared"
-      emptyDescription="This guide does not list any prerequisites."
+      emptyDescription="This guide lists nothing to read first."
     >
       {prerequisites.map((prereq) => (
         <Link
@@ -73,7 +73,7 @@ export function PrerequisitesModal({
               variant="outline"
               className="border-transparent bg-brand-bright-blue/15 font-mono tracking-[0.06em] text-brand-dark-navy uppercase dark:text-brand-bright-blue"
             >
-              Todo
+              Request
             </Badge>
           </div>
           <p className="text-xs break-words text-muted-foreground">

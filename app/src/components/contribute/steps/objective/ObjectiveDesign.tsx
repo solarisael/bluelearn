@@ -158,7 +158,7 @@ export const ObjectiveDesign = ({
           })
         )
         .catch(() =>
-          toast.error(`Could not load the prerequisites of ${guide.title}`)
+          toast.error(`Could not load what to read first for ${guide.title}`)
         );
     }
   };

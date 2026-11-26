@@ -53,7 +53,7 @@ export const Route = createFileRoute("/objectives/$slug/")({
       meta: buildPageMeta(
         title,
         loaderData.objective.summary?.trim() ||
-          `Follow the ${title} learning objective on Bluelearn with step-by-step guides and prerequisites.`
+          `Follow the ${title} learning objective on Bluelearn with step-by-step guides and what to read first.`
       ),
     };
   },

@@ -215,7 +215,7 @@ describe("TitleMatches", () => {
     questions[0].answer(Response.json(loopInvariants));
     await settle();
 
-    expect(container.textContent).toMatch(/Guide someone asked for/);
+    expect(container.textContent).toMatch(/Guide request/);
     expect(container.textContent).toMatch(/for Algorithms from scratch/);
     expect(container.textContent).not.toMatch(/\btodos?\b|\bvariants?\b/i);
     const claim = screen.getByRole("button", { name: "Write it for them" });

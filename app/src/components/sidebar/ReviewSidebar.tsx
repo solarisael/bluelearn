@@ -223,10 +223,10 @@ export const ReviewSidebar = ({
                     <span className="translate-y-[0.25px]">
                       {isEdit
                         ? isVariant
-                          ? "Official Variant Revision"
+                          ? "Official Edited Take"
                           : "Official Guide Revision"
                         : isVariant
-                          ? "Official Variant Creation"
+                          ? "Official New Take"
                           : "Official Guide Creation"}
                     </span>
                   </Badge>
@@ -237,10 +237,10 @@ export const ReviewSidebar = ({
                   >
                     {isEdit
                       ? isVariant
-                        ? "Variant Revision"
+                        ? "Edited Take"
                         : "Guide Revision"
                       : isVariant
-                        ? "Variant Creation"
+                        ? "New Take"
                         : "Guide Creation"}
                   </Badge>
                 )
@@ -443,7 +443,7 @@ export const ReviewSidebar = ({
         {!caseOpen && (
           <CollapsibleSection
             defaultOpen={true}
-            title={<p className="ml-auto">Panel Decisions</p>}
+            title={<p className="ml-auto">Verifier Decisions</p>}
           >
             <section className="space-y-4">
               <DecisionList decisions={revisionData.decisions} />
@@ -520,7 +520,7 @@ export const ReviewSidebar = ({
           {!isEdit && revisionData.claimed_todos.length > 0 && (
             <CollapsibleSection
               defaultOpen={true}
-              title={<p className="ml-auto">Claimed Todos</p>}
+              title={<p className="ml-auto">Claimed Guide Requests</p>}
             >
               <div className="space-y-3">
                 <ul className="space-y-3">
@@ -569,7 +569,7 @@ export const ReviewSidebar = ({
           {!isEdit && (
             <CollapsibleSection
               defaultOpen={true}
-              title={<p className="ml-auto">Prerequisite Guides</p>}
+              title={<p className="ml-auto">Guides to Read First</p>}
             >
               <ChangeSection
                 count={
@@ -603,7 +603,7 @@ export const ReviewSidebar = ({
                         variant="outline"
                         className="border-transparent bg-brand-bright-blue/15 font-mono tracking-[0.06em] text-brand-dark-navy uppercase dark:text-brand-bright-blue"
                       >
-                        Todo
+                        Request
                       </Badge>
                     }
                   />

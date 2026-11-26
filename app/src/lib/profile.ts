@@ -14,8 +14,8 @@ type ActivityRow = ProfilePageData["activity"][number];
 const TYPE_LABELS: Record<ActivityTypeFilter, string> = {
   guide_creation: "Guide creation",
   guide_revision: "Guide revision",
-  variant_creation: "Variant creation",
-  variant_revision: "Variant revision",
+  variant_creation: "New take",
+  variant_revision: "Edited take",
   objective_creation: "Objective creation",
   objective_revision: "Objective revision",
   review: "Review",

@@ -122,7 +122,7 @@ function RouteComponent() {
   const guideMenuItems = [];
   if (canAuthor && !guide.is_official) {
     guideMenuItems.push({
-      label: "Create Variant",
+      label: "Write Another Take",
       to: `/contribute?contributionType=variant&slug=${slug}`,
       icon: <Plus className="h-4 w-4" />,
     });

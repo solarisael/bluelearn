@@ -158,7 +158,7 @@ describe("AddGuideNodeModal", () => {
 
   it("adds the chosen guide with its prerequisites pulled, never one already on the canvas", async () => {
     const { dialog, added } = renderModal(["base-rec"]);
-    openTab(dialog, /guide with prerequisites/i);
+    openTab(dialog, /guide with what to read first/i);
 
     fireEvent.click(within(dialog).getByRole("button", { name: /select/i }));
 
@@ -184,7 +184,7 @@ describe("AddGuideNodeModal", () => {
     const { dialog, added } = renderModal();
 
     await pick(dialog, "Loops");
-    openTab(dialog, /guide with prerequisites/i);
+    openTab(dialog, /guide with what to read first/i);
 
     fireEvent.click(within(dialog).getByRole("button", { name: /select/i }));
     const targetOptions = await screen.findAllByRole("option");

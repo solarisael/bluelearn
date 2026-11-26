@@ -38,7 +38,7 @@ export const RejectionFeedback = ({ draftId }: { draftId: string }) => {
       <Button
         variant="ghost"
         size="icon"
-        aria-label="Show panel feedback"
+        aria-label="Show verifier feedback"
         aria-hidden={open}
         tabIndex={open ? -1 : 0}
         className={cn(
@@ -62,13 +62,13 @@ export const RejectionFeedback = ({ draftId }: { draftId: string }) => {
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2">
               <p className="font-mono text-[11px] font-bold tracking-[0.08em] uppercase">
-                Panel Feedback
+                Verifier Feedback
               </p>
 
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label="Hide panel feedback"
+                aria-label="Hide verifier feedback"
                 className="-mr-1"
                 onClick={() => setOpen(false)}
               >

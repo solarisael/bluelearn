@@ -39,7 +39,7 @@ function TodosLoadError() {
   return (
     <TodosPage>
       <p className="text-sm text-muted-foreground">
-        Todos could not be loaded. Try again shortly.
+        Requests could not be loaded. Try again shortly.
       </p>
     </TodosPage>
   );
@@ -111,13 +111,13 @@ function RouteComponent() {
             <EmptyMedia>
               <img
                 src="/assets/adam/adam-cube-error.png"
-                alt="Adam mascot indicating no todo guides"
+                alt="Adam mascot indicating no guide requests"
                 className="h-40 w-40 grayscale sm:h-56 sm:w-56"
               />
             </EmptyMedia>
-            <EmptyTitle className="data-label">No todo guides</EmptyTitle>
+            <EmptyTitle className="data-label">No guide requests</EmptyTitle>
             <EmptyDescription className="data-value">
-              No todo guides right now.
+              No guide requests right now.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

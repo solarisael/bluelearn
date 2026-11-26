@@ -348,8 +348,8 @@ export const OrderObjectiveGuides = ({
               Target Guide Sequence
             </FieldLabel>
             <FieldDescription className="m-0 text-[11px] text-muted-foreground/75">
-              Select a target guide from your sequence to curate its
-              prerequisites.
+              Select a target guide from your sequence to curate the guides to
+              read first for it.
             </FieldDescription>
           </div>
           <div className="flex scrollbar-thin [scrollbar-color:var(--border)_transparent] items-center gap-2 overflow-x-auto pb-2 [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent">
@@ -455,11 +455,11 @@ export const OrderObjectiveGuides = ({
                     <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
                       <Info className="mb-2 h-8 w-8 text-muted-foreground opacity-50" />
                       <p className="text-sm font-medium">
-                        No prerequisite guides selected.
+                        No guides to read first selected.
                       </p>
                       <p className="mt-1 max-w-62.5 text-xs text-muted-foreground">
-                        Select prerequisite guides from the prerequisites on the
-                        right to add them to your curated sequence.
+                        Select guides to read first from the list on the right
+                        to add them to your curated sequence.
                       </p>
                     </div>
                   )}
@@ -504,7 +504,7 @@ export const OrderObjectiveGuides = ({
                           size="icon"
                           disabled
                           className="h-8 w-8 cursor-not-allowed border-none p-0 text-muted-foreground/40 hover:bg-transparent"
-                          title="Variants Coming Soon"
+                          title="Other Takes Coming Soon"
                         >
                           <Replace className="h-5 w-5" />
                         </Button>
@@ -593,7 +593,7 @@ export const OrderObjectiveGuides = ({
                           size="icon"
                           disabled
                           className="h-8 w-8 cursor-not-allowed border-none p-0 text-muted-foreground/40 hover:bg-transparent"
-                          title="Variants Coming Soon"
+                          title="Other Takes Coming Soon"
                         >
                           <Replace className="h-5 w-5" />
                         </Button>
@@ -616,7 +616,7 @@ export const OrderObjectiveGuides = ({
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <Workflow className="h-5 w-5 text-primary" />
                   <CardTitle className="text-base font-semibold text-foreground">
-                    Prerequisite Guides
+                    Guides to Read First
                   </CardTitle>
                 </div>
                 <Button
@@ -634,8 +634,8 @@ export const OrderObjectiveGuides = ({
                 </Button>
               </div>
               <CardDescription>
-                Select guides from the target's computed prerequisite DAG to
-                include in your curation.
+                Select from the guides that come before the target, to include
+                in your curation.
               </CardDescription>
             </CardHeader>
             <CardContent className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-0">
@@ -651,7 +651,7 @@ export const OrderObjectiveGuides = ({
                 />
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  Select a target to view its prerequisites.
+                  Select a target to view what to read first.
                 </p>
               )}
             </CardContent>

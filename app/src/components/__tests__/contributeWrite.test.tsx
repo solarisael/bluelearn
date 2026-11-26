@@ -186,9 +186,7 @@ const editorSurface = () =>
   screen.findByRole("textbox", { name: "Guide body" });
 
 const saveDraft = () =>
-  fireEvent.click(
-    screen.getAllByRole("button", { name: /^save drafts?$/i })[0]
-  );
+  fireEvent.click(screen.getAllByRole("button", { name: /^save draft$/i })[0]);
 
 const createdGuide = async () => {
   const creates = () =>
@@ -267,7 +265,12 @@ describe("Contribute opens on the Write step", () => {
       "2Check",
     ]);
     expect(screen.getByText("Step 1 of 2")).toBeTruthy();
-    for (const choice of ["Guide", "Guide Request", "Variant", "Objective"]) {
+    for (const choice of [
+      "Guide",
+      "Guide Request",
+      "Another Take",
+      "Objective",
+    ]) {
       expect(screen.queryByRole("button", { name: choice })).toBeNull();
     }
 
@@ -337,7 +340,7 @@ describe("Contribute opens on the Write step", () => {
     };
     renderContribute({});
     fireEvent.change(titleField(), { target: { value: "Loop invariants" } });
-    await screen.findByText("Guide someone asked for");
+    await screen.findByText("Guide request");
 
     // Everything under the step's header: the rail and the writing beside it.
     const step = within(screen.getByRole("complementary").parentElement!);
@@ -511,7 +514,7 @@ describe("A guide someone asked for, under the title", () => {
         screen.queryByRole("button", { name: "Write it for them" })
       ).toBeNull()
     );
-    expect(screen.getByText(/someone asked for/i)).toBeTruthy();
+    expect(screen.getByText("Guide request")).toBeTruthy();
   });
 
   it("leaves the Write step as it was when nothing matches", async () => {
@@ -529,7 +532,7 @@ describe("A guide someone asked for, under the title", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(document.querySelector("[aria-live]")).toBeNull();
-    expect(screen.queryByText(/someone asked for/i)).toBeNull();
+    expect(screen.queryByText("Guide request")).toBeNull();
     expect(document.activeElement).toBe(titleField());
   });
 });

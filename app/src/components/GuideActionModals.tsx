@@ -21,7 +21,7 @@ const GUIDE_ACTIONS: Array<{
   label: string;
   type: GuideModalType;
 }> = [
-  { icon: Replace, label: "View Variants", type: "variants" },
+  { icon: Replace, label: "View Other Takes", type: "variants" },
   { icon: Target, label: "View Objectives", type: "objectives" },
   { icon: Users, label: "View Contributors", type: "contributors" },
   { icon: History, label: "View Revisions", type: "revisions" },

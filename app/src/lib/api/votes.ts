@@ -64,8 +64,8 @@ const REASON_TEXT: Record<
     description: "Referenced links are inaccessible",
   },
   prereq_gap: {
-    label: "Prerequisite Gap",
-    description: "Assumes knowledge not covered in listed prerequisites",
+    label: "Assumes Too Much",
+    description: "Assumes knowledge that the guides to read first do not cover",
   },
   wrong_level: {
     label: "Wrong Level",

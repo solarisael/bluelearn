@@ -96,7 +96,7 @@ describe("page metadata", () => {
       expect((await objectiveMeta("Learn Rust", summary)).meta).toContainEqual({
         name: "description",
         content:
-          "Follow the Learn Rust learning objective on Bluelearn with step-by-step guides and prerequisites.",
+          "Follow the Learn Rust learning objective on Bluelearn with step-by-step guides and what to read first.",
       });
     }
   );

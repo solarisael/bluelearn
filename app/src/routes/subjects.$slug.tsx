@@ -78,7 +78,7 @@ function SubjectPage() {
 
         {objectives.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No objectives tagged with this subject yet.
+            No objectives in this subject yet.
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -126,7 +126,7 @@ function SubjectPage() {
 
         {guides.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No guides tagged with this subject yet.
+            No guides in this subject yet.
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

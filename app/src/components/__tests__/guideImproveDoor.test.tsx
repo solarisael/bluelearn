@@ -190,7 +190,7 @@ describe.each(pages)("The $page", ({ route, params, loaderData }) => {
     expect(improveDoor()).toBeNull();
   });
 
-  it("keeps Create Variant in every options menu and drops the edit item", () => {
+  it("keeps Write Another Take in every options menu and drops the edit item", () => {
     renderPage("active");
 
     const triggers = screen.getAllByRole("button", { name: "Guide options" });
@@ -198,8 +198,8 @@ describe.each(pages)("The $page", ({ route, params, loaderData }) => {
 
     for (const trigger of triggers) {
       const menu = openMenu(trigger);
-      expect(menu.textContent).toContain("Create Variant");
-      expect(menu.textContent).not.toMatch(/Edit (Guide|Variant)/);
+      expect(menu.textContent).toContain("Write Another Take");
+      expect(menu.textContent).not.toMatch(/Edit (Guide|Variant|this take)/);
       fireEvent.keyDown(menu, { key: "Escape" });
     }
   });
@@ -211,8 +211,8 @@ describe.each(pages)("The $page", ({ route, params, loaderData }) => {
     expect(triggers).toHaveLength(1);
 
     const menu = openMenu(triggers[0]);
-    expect(menu.textContent).not.toContain("Create Variant");
-    expect(menu.textContent).not.toMatch(/Edit (Guide|Variant)/);
+    expect(menu.textContent).not.toContain("Write Another Take");
+    expect(menu.textContent).not.toMatch(/Edit (Guide|Variant|this take)/);
     expect(improveDoor()).not.toBeNull();
   });
 });

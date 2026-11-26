@@ -46,7 +46,9 @@ describe("VariantsModal with no other variants", () => {
   it("opens the variant road for this guide", async () => {
     showVariants();
 
-    const link = await screen.findByRole("link", { name: "Create a variant" });
+    const link = await screen.findByRole("link", {
+      name: "Write another take",
+    });
     expect(link.getAttribute("href")).toBe(
       `/contribute?${new URLSearchParams({
         contributionType: "variant",
@@ -59,7 +61,9 @@ describe("VariantsModal with no other variants", () => {
     suspension.status = "suspended";
     showVariants();
 
-    expect(await screen.findByText("No other variants available")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Create a variant" })).toBeNull();
+    expect(await screen.findByText("No other takes yet")).toBeTruthy();
+    expect(
+      screen.queryByRole("link", { name: "Write another take" })
+    ).toBeNull();
   });
 });

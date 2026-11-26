@@ -101,7 +101,7 @@ describe.each(["sidebar", "mobile dialog"] as const)(
 
     it("shows the empty state when neither kind is present", () => {
       show([], []);
-      expect(screen.queryByText("Todo")).toBeNull();
+      expect(screen.queryByText("Request")).toBeNull();
     });
 
     it("links a todo to the contribution flow seeded with its details", () => {
@@ -117,7 +117,7 @@ describe.each(["sidebar", "mobile dialog"] as const)(
           todos: todo.id,
         }).toString()}`
       );
-      expect(screen.getByText("Todo")).toBeDefined();
+      expect(screen.getByText("Request")).toBeDefined();
       if (surface === "mobile dialog") {
         expect(screen.getByText(todo.summary)).toBeDefined();
       } else {
@@ -154,7 +154,7 @@ it("keeps prerequisites hidden on variant pages", () => {
       showPrerequisites={false}
     />
   );
-  expect(screen.queryByText("Prerequisites")).toBeNull();
+  expect(screen.queryByText("Read First")).toBeNull();
   expect(screen.queryByText(todo.title)).toBeNull();
 });
 

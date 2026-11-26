@@ -91,8 +91,8 @@ function RouteComponent() {
           Review Settings
         </h1>
         <p className="text-sm text-muted-foreground">
-          How many verifiers sit on each review panel. The number must be odd,
-          so a panel can never tie.
+          How many verifiers decide each review. The number must be odd, so a
+          vote can never tie.
         </p>
       </header>
 
