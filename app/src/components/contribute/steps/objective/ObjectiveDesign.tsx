@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
+  ConnectionLineType,
   ConnectionMode,
   Controls,
   MarkerType,
@@ -28,7 +29,9 @@ import type {
 } from "@/types/contributions";
 import type { listGuides } from "@/lib/api/guides";
 import type { ObjectiveNodeData } from "@/components/contribute/steps/objective/ObjectiveGraphNode";
+import type { GraphDirection } from "@/lib/graphDirection";
 import { getGuideWalkthrough } from "@/lib/api/guides";
+import { LEVEL_AXIS, useGraphDirection } from "@/lib/graphDirection";
 import { layoutObjectiveGraph } from "@/lib/objectiveGraphLayout";
 import {
   addGuideNode,
@@ -55,18 +58,23 @@ const nodeTypes = {
   objectiveRequest: ObjectiveRequestNode,
 };
 
-const NODE_SPACING = 320;
-const LEVEL_SPACING = 200;
-// How far a drag may pull a card off its row, short of the next row's cards.
-const ROW_SLACK = LEVEL_SPACING / 4;
+// Centre to centre. A level needs room for a card plus the elbows of its
+// lines; cards of one level only need to clear each other.
+const SPACING: Record<
+  GraphDirection,
+  { nodeSpacing: number; levelSpacing: number }
+> = {
+  horizontal: { nodeSpacing: 160, levelSpacing: 380 },
+  vertical: { nodeSpacing: 320, levelSpacing: 200 },
+};
 // xyflow tags the card being dragged with .dragging, which must follow the
 // pointer; every other move (a release, a relayout) glides.
 const GLIDE_TO_SLOT =
   "transition-transform duration-300 ease-out [&.dragging]:transition-none";
-const EDGE_COLOR = "#94a3b8";
+const EDGE_COLOR = "var(--muted-foreground)";
 const PREREQUISITE_EDGE_COLOR = "var(--brand-orange)";
 const FOLLOW_UP_EDGE_COLOR = "var(--brand-muted-green)";
-const DIMMED_EDGE_COLOR = "#94a3b833";
+const DIMMED_EDGE_COLOR = "var(--border)";
 
 type Guide = Awaited<ReturnType<typeof listGuides>>[number];
 
@@ -190,8 +198,12 @@ type ObjectiveGraphProps = {
 
 const ObjectiveGraph = ({ graph, onGraphChange }: ObjectiveGraphProps) => {
   const { theme } = useTheme();
+  const direction = useGraphDirection();
 
-  const flowNodes = useMemo(() => toFlowNodes(graph), [graph]);
+  const flowNodes = useMemo(
+    () => toFlowNodes(graph, direction),
+    [graph, direction]
+  );
   const flowEdges = useMemo(() => toFlowEdges(graph), [graph]);
   const slotById = useMemo(
     () => new Map(flowNodes.map((n) => [n.id, n.position])),
@@ -262,7 +274,10 @@ const ObjectiveGraph = ({ graph, onGraphChange }: ObjectiveGraphProps) => {
     );
   }, [hoveredNodeId, graph, setNodes, setEdges]);
 
-  // Drag is a nudge along the card's row; the layout stays the resting state.
+  // Drag is a nudge along the card's own level; the layout stays the resting
+  // state. The hold stops short of the next level's cards.
+  const levelAxis = LEVEL_AXIS[direction];
+  const slack = SPACING[direction].levelSpacing / 4;
   const handleNodesChange: OnNodesChange<Node<ObjectiveNodeData>> = (changes) =>
     onNodesChange(
       changes.map((change) => {
@@ -270,11 +285,14 @@ const ObjectiveGraph = ({ graph, onGraphChange }: ObjectiveGraphProps) => {
         const slot = slotById.get(change.id);
         if (!slot) return change;
 
-        const y = Math.min(
-          Math.max(change.position.y, slot.y - ROW_SLACK),
-          slot.y + ROW_SLACK
+        const held = Math.min(
+          Math.max(change.position[levelAxis], slot[levelAxis] - slack),
+          slot[levelAxis] + slack
         );
-        return { ...change, position: { ...change.position, y } };
+        return {
+          ...change,
+          position: { ...change.position, [levelAxis]: held },
+        };
       })
     );
 
@@ -314,8 +332,8 @@ const ObjectiveGraph = ({ graph, onGraphChange }: ObjectiveGraphProps) => {
     connect(source, target, oldEdge ? removeEdges(graph, [oldEdge.id]) : graph);
   };
 
-  // In loose mode xyflow reads direction off the start dot: a top (source) dot
-  // leads to the other node, a bottom (target) dot takes it as a prerequisite.
+  // In loose mode xyflow reads direction off the start dot: a source dot leads
+  // to the other node, a target dot takes it as a prerequisite.
   const handleConnect = ({ source, target }: Connection) =>
     connectOrReattach(source, target);
 
@@ -379,6 +397,8 @@ const ObjectiveGraph = ({ graph, onGraphChange }: ObjectiveGraphProps) => {
         </div>
       ) : (
         <ReactFlow
+          // A new direction moves every card, so the view fits them afresh.
+          key={direction}
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
@@ -394,6 +414,7 @@ const ObjectiveGraph = ({ graph, onGraphChange }: ObjectiveGraphProps) => {
           onReconnect={handleReconnect}
           onReconnectEnd={handleReconnectEnd}
           connectionMode={ConnectionMode.Loose}
+          connectionLineType={ConnectionLineType.Step}
           onDelete={handleDelete}
           deleteKeyCode={["Backspace", "Delete"]}
           connectionRadius={40}
@@ -415,13 +436,14 @@ const ObjectiveGraph = ({ graph, onGraphChange }: ObjectiveGraphProps) => {
 };
 
 function toFlowNodes(
-  graph: ObjectiveGraphData
+  graph: ObjectiveGraphData,
+  direction: GraphDirection
 ): Array<Node<ObjectiveNodeData>> {
   const positionById = new Map(
     layoutObjectiveGraph(graph, {
+      direction,
       nodeWidth: OBJECTIVE_NODE_WIDTH,
-      nodeSpacing: NODE_SPACING,
-      levelSpacing: LEVEL_SPACING,
+      ...SPACING[direction],
     }).map((n) => [n.id, n.position])
   );
   const positionOf = (id: string) => positionById.get(id)!;
@@ -440,6 +462,7 @@ function toFlowNodes(
             isTarget: targets.has(node.id),
             isHovered: false,
             isDimmed: false,
+            direction,
           },
         }
       : {
@@ -452,6 +475,7 @@ function toFlowNodes(
             isTarget: targets.has(node.id),
             isHovered: false,
             isDimmed: false,
+            direction,
           },
         }
   );
@@ -462,6 +486,7 @@ function toFlowEdges(graph: ObjectiveGraphData): Array<Edge> {
     id: edge.id,
     source: edge.source,
     target: edge.target,
+    type: "step",
     style: { stroke: EDGE_COLOR, strokeWidth: 2 },
     interactionWidth: 24,
     deletable: isDrawnEdge(edge),

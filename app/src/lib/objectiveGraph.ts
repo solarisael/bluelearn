@@ -97,7 +97,7 @@ function dedupe(edges: Array<GraphEdge>): Array<GraphEdge> {
   });
 }
 
-// Longest prerequisite path keeps every parent below its dependents, even when
+// Longest prerequisite path keeps every parent before its dependents, even when
 // several targets share prerequisites or a node has several parents.
 function prerequisiteDepths(ids: Array<string>, edges: Array<GraphEdge>) {
   const levels = new Map(ids.map((id) => [id, 0]));

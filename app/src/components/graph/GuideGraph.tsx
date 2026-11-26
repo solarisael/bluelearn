@@ -9,13 +9,23 @@ import {
 import { Fullscreen, Minimize } from "lucide-react";
 import type { Node, NodeTypes } from "@xyflow/react";
 import type { Walkthrough } from "@bluelearn/schemas";
+import type { GraphDirection } from "@/lib/graphDirection";
 import { useGraphLayout } from "@/lib/useGraphLayout";
+import { useGraphDirection } from "@/lib/graphDirection";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/lib/themeProvider";
 import "@xyflow/react/dist/style.css";
 
 const NODE_WIDTH = 320;
-const NODE_SPACING = 560;
+// Centre to centre. A level needs room for the widest card plus the elbows of
+// its lines; cards of one level only need to clear each other.
+const SPACING: Record<
+  GraphDirection,
+  { nodeSpacing: number; levelSpacing: number }
+> = {
+  horizontal: { nodeSpacing: 240, levelSpacing: 560 },
+  vertical: { nodeSpacing: 560, levelSpacing: 350 },
+};
 
 type GuideGraphProps = {
   walkthroughData: Walkthrough;
@@ -30,6 +40,17 @@ type GuideGraphProps = {
   onToggleFullscreen?: () => void;
   showFitView?: boolean;
 };
+
+// Changes whenever a card moves or xyflow measures a new size along either
+// axis, so the view refits to what is drawn. Hover and other data do not count.
+export function layoutSignature(nodes: Array<Node>) {
+  return nodes
+    .map(
+      (n) =>
+        `${n.id}:${n.position.x}:${n.position.y}:${n.measured?.width}:${n.measured?.height}`
+    )
+    .join("|");
+}
 
 // The provider hoists the xyflow store above the graph, so fitView is callable
 // from the first render instead of waiting on onInit.
@@ -54,14 +75,16 @@ function Graph({
   onToggleFullscreen,
   showFitView = true,
 }: GuideGraphProps) {
+  const direction = useGraphDirection();
   const { nodes, edges, onNodesChange, onEdgesChange, isLayoutSettled } =
     useGraphLayout({
       walkthroughData,
       targetSlug,
       hoveredGuide,
       nodeType,
+      direction,
       nodeWidth: NODE_WIDTH,
-      nodeSpacing: NODE_SPACING,
+      ...SPACING[direction],
       getNodeState,
     });
 
@@ -91,15 +114,13 @@ function Graph({
 
   const { fitView } = useReactFlow();
   const { theme } = useTheme();
-  const layoutSignature = isLayoutSettled
-    ? nodes.map((n) => `${n.id}:${n.position.x}:${n.measured?.width}`).join("|")
-    : null;
+  const refitKey = isLayoutSettled ? layoutSignature(nodes) : null;
 
   useEffect(() => {
-    if (!layoutSignature) return;
+    if (!refitKey) return;
 
     void fitView();
-  }, [layoutSignature, fitView]);
+  }, [refitKey, fitView]);
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -112,7 +133,7 @@ function Graph({
   return (
     <div
       className={`relative h-full min-h-[500px] w-full transition-opacity duration-150 ${
-        layoutSignature ? "opacity-100" : "opacity-0"
+        refitKey ? "opacity-100" : "opacity-0"
       }`}
     >
       <ReactFlow
