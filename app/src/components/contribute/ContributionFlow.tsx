@@ -46,6 +46,7 @@ import { getGuideProposals } from "@/lib/api/proposals";
 import { ApiError } from "@/lib/api/apiHelpers";
 import {
   missingGuideFields,
+  proposalDigest,
   proposalText,
   withProposals,
   withWriterSources,
@@ -670,11 +671,6 @@ function Inner({
           .filter((s) => s.status !== "published")
           .map((s) => ({ id: s.id, name: s.name, summary: s.summary ?? "" }));
 
-        // A link from before a step was removed still names it.
-        const road: ReadonlyArray<{ id: string }> =
-          flows[data.is_variant ? "variant" : "guide"];
-        const resumeStep = road.find(({ id }) => id === step)?.id ?? road[0].id;
-
         if (data.is_variant) {
           const knowledgeType =
             data.knowledge_type === "theoretical" ||
@@ -699,7 +695,7 @@ function Inner({
             vData,
             variantLocalDraftId,
             draftId,
-            resumeStep
+            step ?? "variant-info"
           );
         } else {
           // A draft she saved to her account and opens again counts as hers:
@@ -737,7 +733,7 @@ function Inner({
             },
             gData.localDraftId,
             draftId,
-            resumeStep
+            step ?? "guide-info"
           );
         }
 
@@ -747,7 +743,11 @@ function Inner({
 
         setAutosaveReady(true);
 
-        requestAnimationFrame(() => stepper.goTo(resumeStep));
+        requestAnimationFrame(() =>
+          stepper.goTo(
+            step ?? (data.is_variant ? "variant-info" : "guide-info")
+          )
+        );
       })
       .catch(() => {
         setRevisionId(null);
@@ -811,9 +811,9 @@ function Inner({
     return () => controller.abort();
   }, []);
 
-  // The text each guide last asked proposals about: Check asks once per text.
+  // Asks made in this tab: an answer still on its way is not asked for twice.
   // A failed ask is forgotten when she leaves Check, so her next visit asks
-  // again.
+  // again. The draft keeps what an answered ask was about (proposalsFor).
   const askedProposals = useRef(
     new Map<string, { title: string; body: string; failed: boolean }>()
   );
@@ -821,6 +821,7 @@ function Inner({
     localDraftId: activeLocalDraftId,
     title: activeTitle,
     body: activeBody,
+    proposalsFor: activeProposalsFor,
   } = activeGuide;
 
   useEffect(() => {
@@ -833,10 +834,13 @@ function Inner({
 
     if (!activeTitle.trim() && !activeBody.trim()) return;
 
+    const text = { title: activeTitle, body: activeBody };
+    if (activeProposalsFor === proposalDigest(text)) return;
+
     const last = asked.get(activeLocalDraftId);
     if (last && last.title === activeTitle && last.body === activeBody) return;
 
-    const ask = { title: activeTitle, body: activeBody, failed: false };
+    const ask = { ...text, failed: false };
     asked.set(activeLocalDraftId, ask);
 
     getGuideProposals(proposalText(ask)).then(
@@ -861,6 +865,7 @@ function Inner({
     activeLocalDraftId,
     activeTitle,
     activeBody,
+    activeProposalsFor,
     setGuideContData,
   ]);
 

@@ -591,6 +591,11 @@ describe("Proposals through the sign-in trip", () => {
     );
   };
 
+  const proposalRequests = () =>
+    apiRequests.filter(({ path }) => path === "/guide-proposals");
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
   it("come back with the same values, still marked Suggested", async () => {
     const router = openSite("/contribute");
     fireEvent.change(await titleField(), { target: { value: "Door guide" } });
@@ -611,6 +616,8 @@ describe("Proposals through the sign-in trip", () => {
       "A paragraph written before any account."
     );
     expect(suggested()).toEqual(["SubjectsSuggested", "SummarySuggested"]);
+    await settle();
+    expect(proposalRequests()).toHaveLength(1);
   });
 
   it("leave the summary of the request she claimed as it came", async () => {
@@ -628,11 +635,8 @@ describe("Proposals through the sign-in trip", () => {
     expect(
       await screen.findByRole("button", { name: "Remove Algorithms" })
     ).toBeTruthy();
-    await waitFor(() =>
-      expect(
-        apiRequests.filter(({ path }) => path === "/guide-proposals")
-      ).toHaveLength(2)
-    );
+    await settle();
+    expect(proposalRequests()).toHaveLength(1);
     expect(screen.getByLabelText<HTMLTextAreaElement>(/^summary/i).value).toBe(
       "Each pass."
     );

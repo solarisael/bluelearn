@@ -10,8 +10,9 @@ export type ProposedField = "subjects" | "summary";
 const fieldSourceSchema = z.enum(["proposal", "writer"]);
 
 // A guide with, for each proposed field, whether it holds the site's proposal
-// or her own choice. The draft in this browser keeps it, so a proposal stays
-// marked after a reload and the sign-in trip.
+// or her own choice, and a digest of the text its last answer was about. The
+// draft in this browser keeps both, so a proposal stays marked and the same
+// text is not asked about again after a reload and the sign-in trip.
 export const checkedGuideSchema = guideContributionSchema.extend({
   sources: z
     .object({
@@ -19,6 +20,7 @@ export const checkedGuideSchema = guideContributionSchema.extend({
       summary: fieldSourceSchema.optional(),
     })
     .optional(),
+  proposalsFor: z.string().optional(),
 });
 
 export type CheckedGuide = z.infer<typeof checkedGuideSchema>;
@@ -55,25 +57,62 @@ export function proposalText({
   return { title, body: body.slice(0, BODY_LIMIT) };
 }
 
-// A field takes the answer while it is empty or still holds an earlier
-// proposal; what she chose herself stays.
+// A short digest of what POST /guide-proposals is asked about, kept with the
+// draft in place of a second copy of the text.
+export function proposalDigest(
+  guide: Pick<GuideContribution, "title" | "body">
+) {
+  const { title, body } = proposalText(guide);
+  const text = `${title.length}:${title}${body}`;
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 2654435761);
+    h2 = Math.imul(h2 ^ code, 1597334677);
+  }
+
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507);
+  h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507);
+  h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+
+  return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36);
+}
+
+// An answer fills a field she left empty, and replaces one still marked as a
+// proposal only when her text changed since the answer that filled it. It
+// never empties a field, and what she chose herself stays.
 export function withProposals<T extends CheckedGuide>(
   guide: T,
   { subjects, summary }: GuideProposals
 ): T {
-  const next = { ...guide, sources: { ...guide.sources } };
-  const takes = (field: ProposedField, empty: boolean) =>
-    next.sources[field] === "proposal" ||
-    (next.sources[field] === undefined && empty);
+  const asked = proposalDigest(guide);
+  // A draft stored before the digest was kept cannot tell; its marks stay.
+  const textChanged =
+    guide.proposalsFor !== undefined && guide.proposalsFor !== asked;
+  const next = { ...guide, sources: { ...guide.sources }, proposalsFor: asked };
+  const takes = (field: ProposedField, empty: boolean, proposed: boolean) =>
+    proposed &&
+    (next.sources[field] === "proposal"
+      ? textChanged
+      : next.sources[field] === undefined && empty);
 
-  if (takes("subjects", !guide.subjects.length && !guide.newSubjects.length)) {
+  if (
+    takes(
+      "subjects",
+      !guide.subjects.length && !guide.newSubjects.length,
+      subjects.length > 0
+    )
+  ) {
     next.subjects = subjects.map((subject) => subject.id);
-    next.sources.subjects = subjects.length ? "proposal" : undefined;
+    next.sources.subjects = "proposal";
   }
 
-  if (takes("summary", !guide.summary.trim())) {
+  if (takes("summary", !guide.summary.trim(), summary !== "")) {
     next.summary = summary;
-    next.sources.summary = summary ? "proposal" : undefined;
+    next.sources.summary = "proposal";
   }
 
   return next;

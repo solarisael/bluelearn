@@ -18,7 +18,6 @@ import { flows } from "@/lib/contributionFlow";
 import {
   clearAllStoredDrafts,
   createLocalDraftId,
-  getStoredDraftsByType,
   setStoredDraft,
 } from "@/lib/contributionStorage";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -136,6 +135,14 @@ const sortingProposals: GuideProposals = {
   subjects: [{ id: ALGORITHMS, name: "Algorithms", score: 0.84 }],
   summary: "When you pick up a hand of cards, you put them in order.",
   engine: "hybrid",
+};
+
+// What the endpoint answers when no search answered: a summary made from her
+// own first paragraph, and no subject.
+const noSearchProposals: GuideProposals = {
+  subjects: [],
+  summary: "Bubble sort swaps neighbours until nothing moves.",
+  engine: "none",
 };
 
 type SentRequest = {
@@ -468,11 +475,11 @@ describe("Proposals kept with the draft", () => {
     next();
     await screen.findByRole("button", { name: "Remove Algorithms" });
 
-    answerProposals = () =>
-      Response.json({ error: "Search is down" }, { status: 503 });
+    answerProposals = () => Response.json(noSearchProposals);
     reopen({ step: "guide-check" });
-    await waitFor(() => expect(proposalRequests()).toHaveLength(2));
+    await screen.findByRole("button", { name: "Remove Algorithms" });
     await settle();
+    expect(proposalRequests()).toHaveLength(1);
 
     expect(
       screen.getByRole("button", { name: "Remove Algorithms" })
@@ -486,6 +493,99 @@ describe("Proposals kept with the draft", () => {
     });
 
     expect(summarySuggested()).toBe(false);
+    expect(subjectsSuggested()).toBe(true);
+  });
+
+  it("asks again after the page opens again only when her text changed", async () => {
+    renderContribute({});
+    await write(cardsTitle, cardsBody);
+    next();
+    await screen.findByRole("button", { name: "Remove Algorithms" });
+
+    reopen({ step: "guide-check" });
+    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await settle();
+    expect(proposalRequests()).toHaveLength(1);
+
+    answerProposals = () =>
+      Response.json({
+        subjects: [{ id: DATABASES, name: "Databases", score: 0.9 }],
+        summary: "Sorted records make every lookup faster.",
+        engine: "hybrid",
+      });
+    back();
+    fireEvent.change(await bodyField(), {
+      target: { value: `${cardsBody} Indexes keep records sorted.` },
+    });
+    next();
+    expect(
+      await screen.findByRole("button", { name: "Remove Databases" })
+    ).toBeTruthy();
+    expect(proposalRequests()).toHaveLength(2);
+
+    reopen({ step: "guide-check" });
+    await screen.findByRole("button", { name: "Remove Databases" });
+    await settle();
+    expect(proposalRequests()).toHaveLength(2);
+    expect(subjectsSuggested()).toBe(true);
+    expect(summarySuggested()).toBe(true);
+  });
+});
+
+describe("A later answer", () => {
+  it("takes nothing away from a draft stored before the page kept what it asked, even with no search behind it", async () => {
+    setStoredDraft({
+      localDraftId: createLocalDraftId(),
+      type: "guide",
+      data: {
+        type: "theoretical",
+        title: cardsTitle,
+        summary: sortingProposals.summary,
+        body: cardsBody,
+        subjects: [ALGORITHMS],
+        newSubjects: [],
+        prereqs: [],
+        requests: [],
+        disclaimers: [],
+        sources: { subjects: "proposal", summary: "proposal" },
+      },
+      revisionId: null,
+      step: "guide-check",
+      updatedAt: Date.now(),
+    });
+    answerProposals = () => Response.json(noSearchProposals);
+    renderContribute({ step: "guide-check" });
+    await waitFor(() => expect(proposalRequests()).toHaveLength(1));
+    await settle();
+
+    expect(
+      screen.getByRole("button", { name: "Remove Algorithms" })
+    ).toBeTruthy();
+    expect(summaryField().value).toBe(sortingProposals.summary);
+    expect(subjectsSuggested()).toBe(true);
+    expect(summarySuggested()).toBe(true);
+  });
+
+  it("keeps the marked subjects when her changed text brings an answer with none, and takes its summary", async () => {
+    renderContribute({});
+    await write(cardsTitle, cardsBody);
+    next();
+    await screen.findByRole("button", { name: "Remove Algorithms" });
+
+    answerProposals = () => Response.json(noSearchProposals);
+    back();
+    fireEvent.change(await bodyField(), {
+      target: { value: `${cardsBody} Insertion sort too.` },
+    });
+    next();
+
+    await waitFor(() =>
+      expect(summaryField().value).toBe(noSearchProposals.summary)
+    );
+    expect(summarySuggested()).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "Remove Algorithms" })
+    ).toBeTruthy();
     expect(subjectsSuggested()).toBe(true);
   });
 });
@@ -1013,16 +1113,6 @@ describe("The step ids the route writes", () => {
         step: "variant-info",
       })
     );
-    expectStepsOnTheirRoads();
-  });
-
-  it("open Write for a saved draft whose link names a step that no longer exists", async () => {
-    serveSavedDraft("rev-saved");
-    renderContribute({ draft: "rev-saved", step: "preview-guide" });
-
-    await waitFor(() => expect(titleField().value).toBe(cardsTitle));
-    expect(screen.queryByText("Existing Subjects")).toBeNull();
-    expect(getStoredDraftsByType("guide")[0]?.step).toBe("guide-info");
     expectStepsOnTheirRoads();
   });
 });
