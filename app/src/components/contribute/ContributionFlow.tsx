@@ -1016,11 +1016,12 @@ function Inner({
   const uploadGuideImage = async (file: File) => {
     // Images are stored with a server draft, so they wait for the sign-in.
     if (onSignIn) {
-      toast.info("Sign in to add images.", {
+      const waiting = new Error("Sign in to add images.");
+      toast.info(waiting.message, {
         description: "Your draft is kept in this browser.",
         action: { label: "Sign in", onClick: onSignIn },
       });
-      throw new Error("Sign in to add images.");
+      throw waiting;
     }
 
     try {

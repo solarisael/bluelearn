@@ -5,7 +5,7 @@ import { clearAllStoredDrafts } from "./contributionStorage";
 import type { ParsedLocation } from "@tanstack/react-router";
 import type { Session } from "@supabase/supabase-js";
 
-export type RedirectSearch = { redirect?: string };
+type RedirectSearch = { redirect?: string };
 
 // The page to go back to after signing in. Only a path on this site counts:
 // "//host" and "/\host" lead off it, and browsers drop tabs and line breaks
