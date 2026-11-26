@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentType, ReactNode } from "react";
+import type { TitleMatches } from "@bluelearn/schemas";
 import type { ContributeSearch } from "@/routes/contribute";
 import { Route } from "@/routes/contribute";
 import {
@@ -26,24 +27,55 @@ const { routeState, authState } = vi.hoisted(() => {
   // The real API client builds its URLs from this when the module loads.
   vi.stubEnv("VITE_API_BASE", "http://api.test");
 
-  const route: { search: ContributeSearch } = { search: {} };
+  // The URL's search params: navigating writes them and every reader re-renders.
+  const listeners = new Set<() => void>();
+  const route = {
+    search: {} as ContributeSearch,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    navigate: ({
+      search,
+    }: {
+      search?:
+        | ContributeSearch
+        | ((prev: ContributeSearch) => ContributeSearch);
+    }) => {
+      route.search =
+        typeof search === "function" ? search(route.search) : (search ?? {});
+      listeners.forEach((listener) => listener());
+      return Promise.resolve();
+    },
+  };
   const auth: AuthState = { roles: [], status: "active" };
 
   return { routeState: route, authState: auth };
 });
 
-vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (options: object) => ({
-    options,
-    fullPath: "/contribute",
-    useSearch: () => routeState.search,
-  }),
-  useNavigate: () => () => Promise.resolve(),
-  useRouter: () => ({ invalidate: () => Promise.resolve() }),
-  Link: ({ children, to }: { children: ReactNode; to: string }) => (
-    <a href={to}>{children}</a>
-  ),
-}));
+vi.mock("@tanstack/react-router", async () => {
+  const { useSyncExternalStore } = await import("react");
+  const useRouteSearch = () =>
+    useSyncExternalStore(routeState.subscribe, () => routeState.search);
+
+  return {
+    createFileRoute: () => (options: object) => ({
+      options,
+      fullPath: "/contribute",
+      useSearch: useRouteSearch,
+    }),
+    useSearch: ({
+      select,
+    }: {
+      select: (search: ContributeSearch) => unknown;
+    }) => select(useRouteSearch()),
+    useNavigate: () => routeState.navigate,
+    useRouter: () => ({ invalidate: () => Promise.resolve() }),
+    Link: ({ children, to }: { children: ReactNode; to: string }) => (
+      <a href={to}>{children}</a>
+    ),
+  };
+});
 
 vi.mock("@/lib/auth", () => ({ requireSession: vi.fn() }));
 vi.mock("@/lib/authContext", () => ({
@@ -97,6 +129,8 @@ type SentRequest = {
 
 const sent: Array<SentRequest> = [];
 
+let titleMatches: TitleMatches = { guides: [], requests: [] };
+
 const createLocalStorageMock = () => {
   const store = new Map<string, string>();
   return {
@@ -119,7 +153,8 @@ const renderContribute = (search: ContributeSearch) => {
 };
 
 const titleField = () => screen.getByLabelText(/^title/i);
-const editorSurface = () => screen.findByRole("textbox", { name: "Guide body" });
+const editorSurface = () =>
+  screen.findByRole("textbox", { name: "Guide body" });
 
 const saveDraft = () =>
   fireEvent.click(
@@ -128,9 +163,7 @@ const saveDraft = () =>
 
 const createdGuide = async () => {
   await waitFor(() =>
-    expect(sent.filter((request) => request.method === "POST")).toHaveLength(
-      1
-    )
+    expect(sent.filter((request) => request.method === "POST")).toHaveLength(1)
   );
 
   const [request] = sent.filter((r) => r.method === "POST");
@@ -151,12 +184,17 @@ beforeEach(() => {
   authState.status = "active";
 
   sent.length = 0;
+  titleMatches = { guides: [], requests: [] };
   vi.stubGlobal("fetch", (url: string, init: RequestInit = {}) => {
     sent.push({
       method: init.method ?? "GET",
       url,
       body: typeof init.body === "string" ? JSON.parse(init.body) : null,
     });
+
+    if (new URL(url).pathname === "/contribute/title-matches") {
+      return Promise.resolve(Response.json(titleMatches));
+    }
 
     return Promise.resolve(
       Response.json({ revision_id: "revision-1" }, { status: 201 })
@@ -276,6 +314,79 @@ describe("A request card", () => {
       title: "Recursion",
       requestClaims: [],
     });
+  });
+});
+
+describe("A guide someone asked for, under the title", () => {
+  const requestId = "0f6b2c1e-8d4a-4e7b-9c3f-2a1d5e6b7c8d";
+
+  beforeEach(() => {
+    titleMatches = {
+      guides: [],
+      requests: [
+        {
+          id: requestId,
+          title: "Loop invariants",
+          summary: "Reason about each iteration.",
+          objective_slug: null,
+          objective_title: null,
+        },
+      ],
+    };
+  });
+
+  const typeMatchingTitle = async () => {
+    renderContribute({});
+    fireEvent.change(titleField(), { target: { value: "Loop invariants" } });
+
+    return screen.findByRole("button", { name: "Write it for them" });
+  };
+
+  it("is claimed by the first save after one tap", async () => {
+    const claim = await typeMatchingTitle();
+    expect(document.activeElement).toBe(titleField());
+
+    fireEvent.click(claim);
+    expect(claim.getAttribute("aria-pressed")).toBe("true");
+    saveDraft();
+
+    expect(await createdGuide()).toMatchObject({
+      title: "Loop invariants",
+      requestClaims: [requestId],
+    });
+  });
+
+  it("is let go by a second tap", async () => {
+    const claim = await typeMatchingTitle();
+
+    fireEvent.click(claim);
+    fireEvent.click(claim);
+    expect(claim.getAttribute("aria-pressed")).toBe("false");
+    saveDraft();
+
+    expect(await createdGuide()).toMatchObject({
+      title: "Loop invariants",
+      requestClaims: [],
+    });
+  });
+
+  it("leaves the Write step as it was when nothing matches", async () => {
+    titleMatches = { guides: [], requests: [] };
+    renderContribute({});
+    fireEvent.change(titleField(), { target: { value: "Loop invariants" } });
+
+    await waitFor(() =>
+      expect(
+        sent.some((request) =>
+          request.url.includes("/contribute/title-matches")
+        )
+      ).toBe(true)
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(document.querySelector("[aria-live]")).toBeNull();
+    expect(screen.queryByText(/someone asked for/i)).toBeNull();
+    expect(document.activeElement).toBe(titleField());
   });
 });
 
