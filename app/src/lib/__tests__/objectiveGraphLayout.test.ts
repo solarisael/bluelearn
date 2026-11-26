@@ -50,8 +50,9 @@ describe("layoutObjectiveGraph direction", () => {
 
     expect(at.get("first")!.x).toBeLessThan(at.get("middle")!.x);
     expect(at.get("middle")!.x).toBeLessThan(at.get("goal")!.x);
-    expect(new Set(["first", "middle", "goal"].map((id) => at.get(id)!.y)))
-      .toEqual(new Set([at.get("goal")!.y]));
+    expect(
+      new Set(["first", "middle", "goal"].map((id) => at.get(id)!.y))
+    ).toEqual(new Set([at.get("goal")!.y]));
   });
 
   it("reads top to bottom when vertical: a prerequisite has the smaller y, every card the same x", () => {
@@ -59,8 +60,9 @@ describe("layoutObjectiveGraph direction", () => {
 
     expect(at.get("first")!.y).toBeLessThan(at.get("middle")!.y);
     expect(at.get("middle")!.y).toBeLessThan(at.get("goal")!.y);
-    expect(new Set(["first", "middle", "goal"].map((id) => at.get(id)!.x)))
-      .toEqual(new Set([at.get("goal")!.x]));
+    expect(
+      new Set(["first", "middle", "goal"].map((id) => at.get(id)!.x))
+    ).toEqual(new Set([at.get("goal")!.x]));
   });
 
   it("lays the horizontal graph out as the vertical one turned on its diagonal", () => {
@@ -128,9 +130,7 @@ describe.each(["horizontal", "vertical"] as const)(
         edges: [],
       });
 
-      expect(new Set([...positions.values()].map((p) => p.level)).size).toBe(
-        1
-      );
+      expect(new Set([...positions.values()].map((p) => p.level)).size).toBe(1);
       expect(new Set([...positions.values()].map((p) => p.across)).size).toBe(
         3
       );
