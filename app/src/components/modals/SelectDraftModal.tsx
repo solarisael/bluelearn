@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link, useLocation } from "@tanstack/react-router";
 import type { Dispatch, SetStateAction } from "react";
 
 import type { RemoteRevision } from "@/lib/api/guideRevisions";
@@ -23,6 +24,8 @@ import {
 } from "@/lib/contributionStorage";
 import { Button } from "@/components/ui/button";
 import { getRevision } from "@/lib/api/guideRevisions";
+import { useAuth } from "@/lib/authContext";
+import { contributeReturnAddress } from "@/lib/contributionFlow";
 
 type GuideDraft = {
   revision_id: string;
@@ -50,9 +53,12 @@ export const SelectDraftModal = ({
 }: PropTypes) => {
   const [drafts, setDrafts] = useState<Array<GuideDraft>>([]);
   const [loading, setLoading] = useState(false);
+  // Drafts saved to an account need its session; without one, she signs in.
+  const { session } = useAuth();
+  const location = useLocation();
 
   useEffect(() => {
-    if (!open) {
+    if (!open || !session) {
       return;
     }
 
@@ -96,7 +102,7 @@ export const SelectDraftModal = ({
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, [open, session]);
 
   const fetchSelectedDrafts = async (draftIds: Array<string>) => {
     // Fetch revision info given draft IDs
@@ -185,7 +191,12 @@ export const SelectDraftModal = ({
         </DialogHeader>
 
         <div className="p-6">
-          {!loading ? (
+          {!session ? (
+            <p className="text-sm text-muted-foreground">
+              Sign in to add the drafts saved to your account. What you wrote
+              here stays in this browser.
+            </p>
+          ) : !loading ? (
             <Combobox
               multiple
               items={items}
@@ -209,15 +220,31 @@ export const SelectDraftModal = ({
               Cancel
             </Button>
           </DialogClose>
-          <Button
-            size="lg"
-            className="btn-pri"
-            onClick={handleAddDrafts}
-            disabled={selectedDrafts.length === 0 || loading}
-          >
-            Add {selectedDrafts.length > 0 ? `${selectedDrafts.length} ` : ""}{" "}
-            Draft{selectedDrafts.length === 1 ? "" : "s"}
-          </Button>
+          {session ? (
+            <Button
+              size="lg"
+              className="btn-pri"
+              onClick={handleAddDrafts}
+              disabled={selectedDrafts.length === 0 || loading}
+            >
+              Add {selectedDrafts.length > 0 ? `${selectedDrafts.length} ` : ""}{" "}
+              Draft{selectedDrafts.length === 1 ? "" : "s"}
+            </Button>
+          ) : (
+            <Button asChild size="lg" className="btn-pri">
+              <Link
+                to="/login"
+                search={{
+                  redirect: contributeReturnAddress(
+                    location.pathname,
+                    location.searchStr
+                  ),
+                }}
+              >
+                Sign in
+              </Link>
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

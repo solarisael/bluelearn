@@ -12,11 +12,11 @@ import type {
   ObjectiveGraphNode,
   VariantContribution,
 } from "@/types/contributions";
+import type { CheckedGuide } from "@/lib/guideCheck";
 
 import { MobileStepProgress } from "@/components/contribute/MobileStepProgress";
 
 import { GuideInfo } from "@/components/contribute/steps/guide/GuideInfo";
-import { PreviewGuide } from "@/components/contribute/steps/guide/PreviewGuide";
 
 import { VariantInfo } from "@/components/contribute/steps/variant/VariantInfo";
 import { PreviewVariant } from "@/components/contribute/steps/variant/PreviewVariant";
@@ -42,6 +42,15 @@ import {
   submitRevision,
   updateRevision,
 } from "@/lib/api/guideRevisions";
+import { getGuideProposals } from "@/lib/api/proposals";
+import { ApiError } from "@/lib/api/apiHelpers";
+import {
+  missingGuideFields,
+  proposalDigest,
+  proposalText,
+  withProposals,
+  withWriterSources,
+} from "@/lib/guideCheck";
 import { createObjective, createObjectiveRevision } from "@/lib/api/objectives";
 import {
   getObjectiveRevision,
@@ -87,7 +96,7 @@ type PropTypes = {
   onSignIn?: () => void;
 };
 
-type MultiGuide = GuideContribution & {
+type MultiGuide = CheckedGuide & {
   localDraftId: string;
   revisionId: string | null;
 };
@@ -487,7 +496,11 @@ function Inner({
     setGuideContData((prev) =>
       prev.map((guide) =>
         guide.localDraftId === activeGuide.localDraftId
-          ? { ...guide, ...update }
+          ? {
+              ...guide,
+              ...update,
+              sources: withWriterSources(guide.sources, update),
+            }
           : guide
       )
     );
@@ -685,6 +698,8 @@ function Inner({
             step ?? "variant-info"
           );
         } else {
+          // A draft she saved to her account and opens again counts as hers:
+          // she pressed Save on it, so no field is marked as a proposal.
           const gData: MultiGuide = {
             localDraftId: createLocalDraftId(),
             revisionId: draftId,
@@ -795,6 +810,83 @@ function Inner({
 
     return () => controller.abort();
   }, []);
+
+  // Asks made in this tab: an answer still on its way is not asked for twice.
+  // A failed ask is forgotten when she leaves Check, so her next visit asks
+  // again. The draft keeps what an answered ask was about (proposalsFor).
+  const askedProposals = useRef(
+    new Map<string, { title: string; body: string; failed: boolean }>()
+  );
+  const {
+    localDraftId: activeLocalDraftId,
+    title: activeTitle,
+    body: activeBody,
+    proposalsFor: activeProposalsFor,
+  } = activeGuide;
+
+  useEffect(() => {
+    const asked = askedProposals.current;
+
+    if (type !== "guide" || activeStep !== "guide-check") {
+      for (const [id, ask] of asked) if (ask.failed) asked.delete(id);
+      return;
+    }
+
+    if (!activeTitle.trim() && !activeBody.trim()) return;
+
+    const text = { title: activeTitle, body: activeBody };
+    if (activeProposalsFor === proposalDigest(text)) return;
+
+    const last = asked.get(activeLocalDraftId);
+    if (last && last.title === activeTitle && last.body === activeBody) return;
+
+    const ask = { ...text, failed: false };
+    asked.set(activeLocalDraftId, ask);
+
+    getGuideProposals(proposalText(ask)).then(
+      (proposals) =>
+        setGuideContData((prev) =>
+          prev.map((guide) =>
+            guide.localDraftId === activeLocalDraftId &&
+            guide.title === ask.title &&
+            guide.body === ask.body
+              ? withProposals(guide, proposals)
+              : guide
+          )
+        ),
+      // Without an answer the fields stay as they are.
+      () => {
+        ask.failed = true;
+      }
+    );
+  }, [
+    type,
+    activeStep,
+    activeLocalDraftId,
+    activeTitle,
+    activeBody,
+    activeProposalsFor,
+    setGuideContData,
+  ]);
+
+  // Guides whose send stopped on an empty field: their fields stay marked
+  // until filled.
+  const [guidesToFill, setGuidesToFill] = useState<ReadonlySet<string>>(
+    () => new Set()
+  );
+  const markToFill = (id: string) =>
+    setGuidesToFill((prev) => new Set(prev).add(id));
+
+  const invalidGuideFields = guidesToFill.has(activeGuide.localDraftId)
+    ? new Set(missingGuideFields(activeGuide))
+    : undefined;
+
+  const checkAndMarkActiveGuide = () => {
+    if (missingGuideFields(activeGuide).length === 0) return true;
+
+    markToFill(activeGuide.localDraftId);
+    return false;
+  };
 
   // server draft payload
   const draftFields = (guide: MultiGuide) => {
@@ -1181,24 +1273,35 @@ function Inner({
     return `Your guide currently has ${wordCount.toLocaleString()} words. Please reduce it to ${MAX_WORD_COUNT.toLocaleString()} words or fewer.`;
   };
 
-  type SubmitOutcome = { ok: true } | { ok: false; reason: string };
+  type SubmitOutcome =
+    | { kind: "sent" }
+    | { kind: "emptyFields" }
+    | { kind: "refused"; reason: string };
 
   // per-guide outcome without interrupting batch
   const submitGuide = async (guide: MultiGuide): Promise<SubmitOutcome> => {
     const overLimit = wordLimitMessage(guide);
 
     if (overLimit) {
-      return { ok: false, reason: overLimit };
+      return { kind: "refused", reason: overLimit };
     }
 
     try {
       const id = await persistGuide(guide);
       await submitRevision(id);
 
-      return { ok: true };
+      return { kind: "sent" };
     } catch (e) {
+      if (
+        e instanceof ApiError &&
+        e.status === 422 &&
+        missingGuideFields(guide).length > 0
+      ) {
+        return { kind: "emptyFields" };
+      }
+
       return {
-        ok: false,
+        kind: "refused",
         reason: e instanceof Error ? e.message : "Could not submit",
       };
     }
@@ -1212,9 +1315,14 @@ function Inner({
       const label = guide.title.trim() || "Untitled guide";
       const outcome = await submitGuide(guide);
 
-      if (outcome.ok) {
+      if (outcome.kind === "sent") {
         submitted.add(guide.localDraftId);
         toast.success(`Submitted for review: ${label}`);
+        continue;
+      }
+
+      if (outcome.kind === "emptyFields") {
+        markToFill(guide.localDraftId);
         continue;
       }
 
@@ -1387,22 +1495,10 @@ function Inner({
           }}
           onUploadImage={uploadGuideImage}
           onSaveDraft={saveDraft}
-          submitting={submitting}
-          isDirty={isDirty}
-          isSynced={isSynced}
-        />
-
-        <PreviewGuide
-          Stepper={Stepper}
-          type={type}
-          guides={guideContData}
-          subjects={subjectOptions}
-          activeGuideId={activeGuideId}
-          onSelectGuide={setActiveGuideId}
-          onAddGuide={addGuide}
-          onDeleteGuide={removeGuide}
-          onSaveDraft={saveDraft}
           onPublish={publish}
+          checkAndMarkFields={checkAndMarkActiveGuide}
+          invalidFields={invalidGuideFields}
+          onBackToWrite={() => stepper.goTo("guide-info")}
           submitting={submitting}
           isDirty={isDirty}
           isSynced={isSynced}
@@ -1417,24 +1513,26 @@ function Inner({
           subjects={subjectOptions}
           body={variantContData.body}
           onBodyChange={(body) => updateActiveVariant({ body })}
-          hideBackBtn
           onSaveDraft={saveDraft}
           submitting={submitting}
           isDirty={isDirty}
           isSynced={isSynced}
         />
 
-        <PreviewVariant
-          Stepper={Stepper}
-          type={type}
-          guide={variantContData}
-          subjects={subjectOptions}
-          onSaveDraft={saveDraft}
-          onPublish={publish}
-          submitting={submitting}
-          isDirty={isDirty}
-          isSynced={isSynced}
-        />
+        {/* Its author lookup needs a session, so it waits for its own road. */}
+        {type === "variant" && (
+          <PreviewVariant
+            Stepper={Stepper}
+            type={type}
+            guide={variantContData}
+            subjects={subjectOptions}
+            onSaveDraft={saveDraft}
+            onPublish={publish}
+            submitting={submitting}
+            isDirty={isDirty}
+            isSynced={isSynced}
+          />
+        )}
 
         <ObjectiveDetails
           Stepper={Stepper}
@@ -1443,7 +1541,6 @@ function Inner({
           subjects={subjectOptions}
           showChangeSummary={showChangeSummary}
           invalidFields={invalidObjectiveFields}
-          hideBackBtn
           onSaveDraft={saveDraft}
           submitting={submitting}
           isDirty={isDirty}

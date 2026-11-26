@@ -34,7 +34,6 @@ type GuideOption = Pick<GuideContribution, "title"> & {
 type Props = {
   guides: Array<GuideOption>;
   activeGuideId: string;
-  hideActionBtns?: boolean;
 
   onSelectGuide: (localDraftId: string) => void;
   onAddGuide: () => void;
@@ -44,7 +43,6 @@ type Props = {
 export const EditorSidebar = ({
   guides,
   activeGuideId,
-  hideActionBtns = false,
   onSelectGuide,
   onAddGuide,
   onDeleteGuide,
@@ -68,15 +66,11 @@ export const EditorSidebar = ({
       <div
         className={cn(
           "flex min-h-16 items-center",
-          collapsed
-            ? "justify-center px-2"
-            : hideActionBtns
-              ? "justify-end px-4"
-              : "justify-between px-4"
+          collapsed ? "justify-center px-2" : "justify-between px-4"
         )}
       >
         {/* Action buttons */}
-        {!collapsed && !hideActionBtns && (
+        {!collapsed && (
           <div className="grid w-full grid-cols-2">
             <DropdownMenu modal={false}>
               <Tooltip>

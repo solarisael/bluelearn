@@ -142,11 +142,11 @@ describe("The email link", () => {
       "door-return@example.test",
       "password123",
       "door-return",
-      "/contribute?step=preview-guide"
+      "/contribute?step=guide-check"
     );
     await resendVerification(
       "door-return@example.test",
-      "/contribute?step=preview-guide"
+      "/contribute?step=guide-check"
     );
 
     for (const path of ["/auth/v1/signup", "/auth/v1/resend"]) {
@@ -155,7 +155,7 @@ describe("The email link", () => {
         `${window.location.origin}/login`
       );
       expect(link.searchParams.get("redirect")).toBe(
-        "/contribute?step=preview-guide"
+        "/contribute?step=guide-check"
       );
     }
   });

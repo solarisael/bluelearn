@@ -16,6 +16,7 @@ import {
   setStoredDraft,
 } from "@/lib/contributionStorage";
 import ContributionFlow from "@/components/contribute/ContributionFlow";
+import { ApiError } from "@/lib/api/apiHelpers";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 const { createGuide, submitRevision, toast } = vi.hoisted(() => ({
@@ -42,8 +43,9 @@ vi.mock("@/lib/api/subjects", () => ({
   listSubjects: () => Promise.resolve([]),
 }));
 
-vi.mock("@/lib/api/identity", () => ({
-  getMyIdentity: () => Promise.resolve({ profile: { username: "seeduser" } }),
+vi.mock("@/lib/api/proposals", () => ({
+  getGuideProposals: () =>
+    Promise.resolve({ subjects: [], summary: "", engine: "none" }),
 }));
 
 vi.mock("@/lib/api/media", () => ({ uploadMedia: vi.fn() }));
@@ -58,15 +60,8 @@ vi.mock("@/lib/api/objectiveRevisions", () => ({
 }));
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 
-vi.mock("@/components/contribute/steps/guide/GuideInfo", () => ({
-  GuideInfo: () => null,
-}));
-vi.mock("@/components/GuideReader", () => ({
-  GuideReader: () => null,
-}));
-
-const INCOMPLETE_DRAFT_MESSAGE =
-  "Add a title, summary, body, and at least one tag before submitting";
+const CLAIM_CONFLICT_MESSAGE =
+  "Another guide claiming this todo is already in review";
 
 const createLocalStorageMock = () => {
   const store = new Map<string, string>();
@@ -104,14 +99,14 @@ const storeGuides = (guides: Array<GuideContribution>) => {
       type: "guide",
       data,
       revisionId: null,
-      step: "preview-guide",
+      step: "guide-check",
       // getStoredDraftsByType sorts newest first; the offset keeps the given order
       updatedAt: Date.now() - index * 1000,
     });
   });
 };
 
-const renderPreview = () => {
+const renderCheck = () => {
   const onPublished = vi.fn();
 
   render(
@@ -119,7 +114,7 @@ const renderPreview = () => {
       <ContributionFlow
         type="guide"
         setType={() => {}}
-        step="preview-guide"
+        step="guide-check"
         onPublished={onPublished}
         todoIds={[]}
       />
@@ -151,8 +146,8 @@ describe("ContributionFlow batch submit", () => {
       Promise.resolve(title ? `rev-${title}` : "rev-blank")
     );
     submitRevision.mockImplementation((id: string) =>
-      id === "rev-blank"
-        ? Promise.reject(new Error(INCOMPLETE_DRAFT_MESSAGE))
+      id === "rev-Batch proof guide B"
+        ? Promise.reject(new ApiError(CLAIM_CONFLICT_MESSAGE, 409))
         : Promise.resolve()
     );
   });
@@ -166,7 +161,7 @@ describe("ContributionFlow batch submit", () => {
       completeGuide("Batch label guide A"),
       completeGuide("Batch label guide B"),
     ]);
-    renderPreview();
+    renderCheck();
 
     // desktop header and mobile bar both render a submit button
     const buttons = screen.getAllByRole("button", { name: /All/i });
@@ -180,7 +175,7 @@ describe("ContributionFlow batch submit", () => {
 
   it("keeps the single-guide wording when one guide is in the workspace", async () => {
     storeGuides([completeGuide("Single label guide")]);
-    renderPreview();
+    renderCheck();
 
     fireEvent.click(
       screen.getAllByRole("button", { name: /^submit for review$/i })[0]
@@ -196,8 +191,11 @@ describe("ContributionFlow batch submit", () => {
   });
 
   it("keeps a refused guide as a draft and sends the rest", async () => {
-    storeGuides([completeGuide("Batch proof guide A"), blankGuide()]);
-    const { onPublished } = renderPreview();
+    storeGuides([
+      completeGuide("Batch proof guide A"),
+      completeGuide("Batch proof guide B"),
+    ]);
+    const { onPublished } = renderCheck();
 
     await submitAll();
 
@@ -207,9 +205,9 @@ describe("ContributionFlow batch submit", () => {
       "Submitted for review: Batch proof guide A"
     );
     expect(toast.error).toHaveBeenCalledWith(
-      "Could not submit: Untitled guide",
+      "Could not submit: Batch proof guide B",
       {
-        description: INCOMPLETE_DRAFT_MESSAGE,
+        description: CLAIM_CONFLICT_MESSAGE,
       }
     );
 
@@ -218,7 +216,9 @@ describe("ContributionFlow batch submit", () => {
         screen.queryByRole("button", { name: /Batch proof guide A/ })
       ).toBeNull()
     );
-    expect(screen.getByRole("button", { name: /Guide 1/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Batch proof guide B/ })
+    ).toBeTruthy();
     expect(getStoredDraftsByType("guide")).toHaveLength(1);
     expect(onPublished).not.toHaveBeenCalled();
   });
@@ -228,7 +228,7 @@ describe("ContributionFlow batch submit", () => {
       completeGuide("Batch proof guide B1"),
       completeGuide("Batch proof guide B2"),
     ]);
-    const { onPublished } = renderPreview();
+    const { onPublished } = renderCheck();
 
     await submitAll();
 

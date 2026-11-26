@@ -1,10 +1,10 @@
 import { X } from "lucide-react";
 import { useState } from "react";
-import { normalizeTodoTitle, requestSchema } from "@bluelearn/schemas";
 import type {
   ContributionType,
   GuideContribution,
 } from "@/types/contributions";
+import type { FieldSources, RequiredGuideField } from "@/lib/guideCheck";
 
 import {
   Field,
@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Separator } from "@/components/ui/separator";
 import { DisclaimersField } from "@/components/contribute/DisclaimersField";
+import { ReadFirstField } from "@/components/contribute/steps/guide/ReadFirstField";
 
 type SubjectOption = {
   id: string;
@@ -30,17 +31,6 @@ type GuideOption = {
   slug: string | null;
   title: string | null;
   summary: string | null;
-};
-
-/**
- * A guide being edited inside the contribution flow.
- *
- * localDraftId identifies the guide locally in this browser.
- * revisionId identifies its server-side revision, if one exists.
- */
-export type GuideWithId = GuideContribution & {
-  localDraftId: string;
-  revisionId: string | null;
 };
 
 type PropTypes = {
@@ -67,8 +57,21 @@ type PropTypes = {
    */
   showBaseFields?: boolean;
 
-  hideBackBtn?: boolean;
+  // Fields a send stopped on; each is marked until it is filled.
+  invalidFields?: ReadonlySet<RequiredGuideField>;
+
+  // Fields that still hold the site's proposal.
+  sources?: FieldSources;
 };
+
+const SuggestedBadge = ({ id }: { id?: string }) => (
+  <Badge
+    id={id}
+    className="mono-micro rounded-full border border-badge-border bg-badge tracking-[0.08em] text-badge-foreground"
+  >
+    Suggested
+  </Badge>
+);
 
 export const GuideDetails = ({
   guideContData,
@@ -76,114 +79,37 @@ export const GuideDetails = ({
   subjects,
   guides,
   showBaseFields = true,
+  invalidFields,
+  sources,
 }: PropTypes) => {
-  const [request, setRequest] = useState<{
-    title: string;
-    summary: string;
-  }>({ title: "", summary: "" });
-
-  const [requestError, setRequestError] = useState<{
-    field: "title" | "summary";
-    message: string;
-  } | null>(null);
-
   const [newSubject, setNewSubject] = useState<{
     name: string;
     summary: string;
   }>({ name: "", summary: "" });
 
+  const subjectsInvalid = invalidFields?.has("subjects");
+  const summaryInvalid = invalidFields?.has("summary");
+  const summarySuggested = sources?.summary === "proposal";
+
   return (
     <div>
       <FieldGroup>
-        {showBaseFields && (
-          <>
-            <div className="space-y-1">
-              <FieldLabel
-                required
-                className="font-mono text-[14px] tracking-[0.08em] uppercase"
-              >
-                Type
-              </FieldLabel>
-
-              <FieldDescription className="text-xs">
-                Choose whether this guide explains a concept or teaches a
-                process for accomplishing a goal.
-              </FieldDescription>
-            </div>
-
-            <Field className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-              <button
-                type="button"
-                className="mono-micro rounded-full border border-badge-border p-3 tracking-[0.08em] text-badge-foreground sm:p-4"
-                style={{
-                  backgroundColor:
-                    guideContData.type === "theoretical"
-                      ? "var(--badge-bg)"
-                      : "var(--muted-bg)",
-                }}
-                onClick={() => onGuideChange({ type: "theoretical" })}
-              >
-                Theoretical
-              </button>
-
-              <button
-                type="button"
-                className="mono-micro rounded-full border border-badge-border p-3 tracking-[0.08em] text-badge-foreground sm:p-4"
-                style={{
-                  backgroundColor:
-                    guideContData.type === "practical"
-                      ? "var(--badge-bg)"
-                      : "var(--muted-bg)",
-                }}
-                onClick={() => onGuideChange({ type: "practical" })}
-              >
-                Practical
-              </button>
-            </Field>
-          </>
-        )}
-
-        <DisclaimersField
-          value={guideContData.disclaimers}
-          onChange={(disclaimers) => onGuideChange({ disclaimers })}
-        />
-
-        <Field className="space-y-2">
-          <div className="space-y-1">
-            <FieldLabel
-              required
-              className="font-mono text-[14px] tracking-[0.08em] uppercase"
-            >
-              Summary
-            </FieldLabel>
-
-            <FieldDescription className="text-xs">
-              Briefly describe what the reader will learn from this guide.
-            </FieldDescription>
-          </div>
-
-          <textarea
-            className="h-32 w-full min-w-0 resize-none rounded-md border border-input bg-input/20 p-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 md:text-xs/relaxed dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40"
-            rows={4}
-            placeholder="Write a summary for your guide."
-            required
-            value={guideContData.summary}
-            onChange={(e) => onGuideChange({ summary: e.target.value })}
-          />
-        </Field>
-
         <div className="py-2">
           <div className="py-2">
-            <h2 className="flex font-mono text-[14px] tracking-[0.08em] text-muted-foreground uppercase">
-              Subjects
-              <span className="ml-1 self-start text-[0.9em] leading-none text-destructive">
-                *
-              </span>
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="flex font-mono text-[14px] tracking-[0.08em] text-muted-foreground uppercase">
+                Subjects
+                <span className="ml-1 self-start text-[0.9em] leading-none text-destructive">
+                  *
+                </span>
+              </h2>
+
+              {sources?.subjects === "proposal" && <SuggestedBadge />}
+            </div>
 
             <p className="py-1 text-xs text-muted-foreground">
-              Subjects are flat tags for categorizing guide content. At least
-              one subject is required.
+              Subjects group guides by topic, so readers can find this one.
+              Choose at least one.
             </p>
             <Separator />
           </div>
@@ -201,6 +127,7 @@ export const GuideDetails = ({
 
             <Combobox
               multiple
+              invalid={subjectsInvalid}
               items={subjects.map((subject) => ({
                 value: subject.id,
                 label: subject.name,
@@ -208,6 +135,12 @@ export const GuideDetails = ({
               value={guideContData.subjects}
               onValueChange={(ids) => onGuideChange({ subjects: ids })}
             />
+
+            {subjectsInvalid && (
+              <FieldError id="subjects-error">
+                Add at least one subject.
+              </FieldError>
+            )}
           </Field>
 
           <Field className="py-2">
@@ -314,204 +247,107 @@ export const GuideDetails = ({
           )}
         </div>
 
-        {showBaseFields && (
-          <div className="py-2">
-            <div className="py-2">
-              <h2 className="font-mono text-[14px] tracking-[0.08em] text-muted-foreground uppercase">
-                Prerequisite Guides
-              </h2>
+        <Field className="space-y-2">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <FieldLabel
+                htmlFor="summary"
+                required
+                className="font-mono text-[14px] tracking-[0.08em] uppercase"
+              >
+                Summary
+              </FieldLabel>
 
-              <p className="py-1 text-xs text-muted-foreground">
-                Recommended reading for learners. These are guides a learner
-                should read and understand in order to fully understand the
-                contents of this guide.
-              </p>
-
-              <Separator />
+              {summarySuggested && <SuggestedBadge id="summary-suggested" />}
             </div>
 
-            <Field className="py-2">
-              <div className="space-y-1">
-                <FieldLabel className="font-mono tracking-[0.08em] uppercase">
-                  Existing Prerequisite Guides
-                </FieldLabel>
-
-                <FieldDescription className="text-xs">
-                  Select from existing guides.
-                </FieldDescription>
-              </div>
-
-              <Combobox
-                multiple
-                items={guides
-                  .filter(
-                    (guide): guide is GuideOption & { slug: string } =>
-                      !!guide.slug
-                  )
-                  .map((guide) => ({
-                    value: guide.slug,
-                    label: guide.title ?? guide.slug,
-                    description: guide.summary ?? undefined,
-                  }))}
-                value={guideContData.prereqs}
-                onValueChange={(prereqs) => onGuideChange({ prereqs })}
-              />
-            </Field>
-
-            <Field className="py-2">
-              <div className="space-y-1">
-                <FieldLabel className="font-mono tracking-[0.08em] uppercase">
-                  Todo Prerequisite Guides
-                </FieldLabel>
-
-                <FieldDescription className="text-xs">
-                  Some guides don't exist, todo prerequisite guides are
-                  recommended reading material that don't currently exist.
-                </FieldDescription>
-              </div>
-
-              <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                <Input
-                  id="requests"
-                  type="text"
-                  maxLength={50}
-                  placeholder="Enter title of missing prerequisite guide."
-                  className={`h-10 ${
-                    requestError
-                      ? "outline-2 outline-offset-2 outline-destructive"
-                      : ""
-                  }`}
-                  value={request.title}
-                  onChange={(e) => {
-                    setRequestError(null);
-
-                    setRequest((prev) => ({
-                      ...prev,
-                      title: e.target.value,
-                    }));
-                  }}
-                  aria-invalid={!!requestError}
-                  aria-describedby={requestError ? "request-error" : undefined}
-                />
-
-                <Input
-                  id="request-summary"
-                  type="text"
-                  maxLength={500}
-                  placeholder="Enter summary of missing prerequisite guide."
-                  className={`h-10 ${
-                    requestError
-                      ? "outline-2 outline-offset-2 outline-destructive"
-                      : ""
-                  }`}
-                  value={request.summary}
-                  onChange={(e) => {
-                    setRequestError(null);
-
-                    setRequest((prev) => ({
-                      ...prev,
-                      summary: e.target.value,
-                    }));
-                  }}
-                  aria-invalid={!!requestError}
-                  aria-describedby={requestError ? "request-error" : undefined}
-                />
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="btn-sec h-10 w-full rounded-md sm:w-24"
-                  onClick={() => {
-                    const result = requestSchema.safeParse(request);
-                    if (!result.success) {
-                      const issue = result.error.issues[0];
-
-                      const field =
-                        issue.path[0] === "summary" ? "summary" : "title";
-
-                      setRequestError({ field, message: issue.message });
-                      return;
-                    }
-
-                    const normalizedTitle = normalizeTodoTitle(
-                      result.data.title
-                    );
-
-                    const alreadyExists = guideContData.requests.some(
-                      (todo) =>
-                        normalizeTodoTitle(todo.title) === normalizedTitle
-                    );
-
-                    if (alreadyExists) {
-                      setRequestError({
-                        field: "title",
-                        message:
-                          "A TODO prerequisite with this title already exists.",
-                      });
-
-                      return;
-                    }
-
-                    onGuideChange({
-                      requests: [...guideContData.requests, result.data],
-                    });
-
-                    setRequest({ title: "", summary: "" });
-
-                    setRequestError(null);
-                  }}
-                >
-                  Add Todo
-                </Button>
-              </div>
-
-              <FieldError id="request-error">
-                {requestError ? requestError.message : null}
-              </FieldError>
-            </Field>
-
-            {guideContData.requests.length > 0 && (
-              <div className="flex flex-col gap-2 px-1">
-                {guideContData.requests.map((todo, index) => (
-                  <div
-                    key={`${todo.title}-${index}`}
-                    className="flex h-auto w-full items-start justify-between gap-1.5 rounded-md border border-input/20 px-3 py-1.5 text-left break-words whitespace-normal"
-                  >
-                    <span className="min-w-0 flex-1 pr-2">
-                      <div className="break-words">
-                        <div>
-                          <span className="font-semibold">{todo.title}</span>
-                        </div>
-
-                        {todo.summary && (
-                          <div className="mt-1 text-xs text-muted-foreground">
-                            {todo.summary}
-                          </div>
-                        )}
-                      </div>
-                    </span>
-
-                    <button
-                      type="button"
-                      aria-label={`Remove ${todo.title}`}
-                      className="flex-shrink-0 rounded-full bg-transparent p-1.5 text-muted-foreground filter transition duration-150 outline-none hover:scale-105 hover:bg-muted/10 hover:text-foreground hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-                      onClick={() =>
-                        onGuideChange({
-                          requests: guideContData.requests.filter(
-                            (_, i) => i !== index
-                          ),
-                        })
-                      }
-                    >
-                      <X className="size-3" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <FieldDescription className="text-xs">
+              Briefly describe what the reader will learn from this guide.
+            </FieldDescription>
           </div>
+
+          <textarea
+            id="summary"
+            className="h-32 w-full min-w-0 resize-none rounded-md border border-input bg-input/20 p-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 md:text-xs/relaxed dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40"
+            rows={4}
+            placeholder="Write a summary for your guide."
+            required
+            aria-invalid={summaryInvalid || undefined}
+            aria-describedby={
+              summaryInvalid
+                ? "summary-error"
+                : summarySuggested
+                  ? "summary-suggested"
+                  : undefined
+            }
+            value={guideContData.summary}
+            onChange={(e) => onGuideChange({ summary: e.target.value })}
+          />
+
+          {summaryInvalid && (
+            <FieldError id="summary-error">Add a summary.</FieldError>
+          )}
+        </Field>
+
+        {showBaseFields && (
+          <>
+            <ReadFirstField
+              prereqs={guideContData.prereqs}
+              requests={guideContData.requests}
+              onChange={onGuideChange}
+              guides={guides}
+            />
+
+            <div className="space-y-1">
+              <FieldLabel
+                required
+                className="font-mono text-[14px] tracking-[0.08em] uppercase"
+              >
+                Type
+              </FieldLabel>
+
+              <FieldDescription className="text-xs">
+                Choose whether this guide explains a concept or teaches a
+                process for accomplishing a goal.
+              </FieldDescription>
+            </div>
+
+            <Field className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+              <button
+                type="button"
+                className="mono-micro rounded-full border border-badge-border p-3 tracking-[0.08em] text-badge-foreground sm:p-4"
+                style={{
+                  backgroundColor:
+                    guideContData.type === "theoretical"
+                      ? "var(--badge-bg)"
+                      : "var(--muted-bg)",
+                }}
+                onClick={() => onGuideChange({ type: "theoretical" })}
+              >
+                Theoretical
+              </button>
+
+              <button
+                type="button"
+                className="mono-micro rounded-full border border-badge-border p-3 tracking-[0.08em] text-badge-foreground sm:p-4"
+                style={{
+                  backgroundColor:
+                    guideContData.type === "practical"
+                      ? "var(--badge-bg)"
+                      : "var(--muted-bg)",
+                }}
+                onClick={() => onGuideChange({ type: "practical" })}
+              >
+                Practical
+              </button>
+            </Field>
+          </>
         )}
+
+        <DisclaimersField
+          value={guideContData.disclaimers}
+          onChange={(disclaimers) => onGuideChange({ disclaimers })}
+        />
       </FieldGroup>
     </div>
   );

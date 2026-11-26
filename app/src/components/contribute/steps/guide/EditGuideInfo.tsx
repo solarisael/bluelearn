@@ -76,7 +76,6 @@ export const EditGuideInfo = ({
             onGuideChange={onGuideChange}
             subjects={subjects}
             guides={guides}
-            hideBackBtn={hideBackBtn}
             onSaveDraft={onSaveDraft}
             showBaseFields={false}
           />
