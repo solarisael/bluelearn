@@ -33,7 +33,7 @@ export function ContributorsModal({
   fetchContributors,
   enabled = true,
   title = "Guide Contributors",
-  description = "Authors and editors who created revisions and variants for this guide.",
+  description = "Authors and editors who created revisions and other takes of this guide.",
   emptyDescription = "No authors have been credited for this guide yet.",
 }: ContributorsModalProps) {
   const [contributors, setContributors] = useState<Array<GuideContributor>>([]);

@@ -223,10 +223,10 @@ export const ReviewSidebar = ({
                     <span className="translate-y-[0.25px]">
                       {isEdit
                         ? isVariant
-                          ? "Official Variant Revision"
+                          ? "Official Edited Take"
                           : "Official Guide Revision"
                         : isVariant
-                          ? "Official Variant Creation"
+                          ? "Official New Take"
                           : "Official Guide Creation"}
                     </span>
                   </Badge>
@@ -237,10 +237,10 @@ export const ReviewSidebar = ({
                   >
                     {isEdit
                       ? isVariant
-                        ? "Variant Revision"
+                        ? "Edited Take"
                         : "Guide Revision"
                       : isVariant
-                        ? "Variant Creation"
+                        ? "New Take"
                         : "Guide Creation"}
                   </Badge>
                 )

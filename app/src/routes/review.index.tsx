@@ -134,10 +134,10 @@ function CaseGrid({ cases }: { cases: Array<QueueCase> }) {
                   {isOfficial ? "Official " : ""}
                   {isEdit
                     ? isVariant
-                      ? "Variant Revision"
+                      ? "Edited Take"
                       : "Guide Revision"
                     : isVariant
-                      ? "Variant Creation"
+                      ? "New Take"
                       : "Guide Creation"}
                 </p>
                 <Badge

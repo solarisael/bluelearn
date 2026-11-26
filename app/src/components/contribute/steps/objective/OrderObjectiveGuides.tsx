@@ -504,7 +504,7 @@ export const OrderObjectiveGuides = ({
                           size="icon"
                           disabled
                           className="h-8 w-8 cursor-not-allowed border-none p-0 text-muted-foreground/40 hover:bg-transparent"
-                          title="Variants Coming Soon"
+                          title="Other Takes Coming Soon"
                         >
                           <Replace className="h-5 w-5" />
                         </Button>
@@ -593,7 +593,7 @@ export const OrderObjectiveGuides = ({
                           size="icon"
                           disabled
                           className="h-8 w-8 cursor-not-allowed border-none p-0 text-muted-foreground/40 hover:bg-transparent"
-                          title="Variants Coming Soon"
+                          title="Other Takes Coming Soon"
                         >
                           <Replace className="h-5 w-5" />
                         </Button>

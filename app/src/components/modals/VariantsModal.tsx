@@ -41,7 +41,7 @@ export const VariantsModal = ({
       .catch((err) => {
         if (!ignore) {
           console.error("Failed to load variants", err);
-          setError("Failed to load variants. Please try again.");
+          setError("Failed to load other takes. Please try again.");
         }
       })
       .finally(() => {
@@ -59,14 +59,14 @@ export const VariantsModal = ({
     <BaseGuideModal
       open={open}
       onOpenChange={onOpenChange}
-      title="Guide Variants"
+      title="Other Takes"
       description="Alternative approaches, methods, and explanations for this guide."
       loading={loading}
-      loadingText="Loading variants..."
+      loadingText="Loading other takes..."
       error={error}
       isEmpty={variants.length === 0}
       emptyIcon={<Sparkles className="h-6 w-6" />}
-      emptyTitle="No other variants available"
+      emptyTitle="No other takes yet"
       emptyDescription="This guide currently only has its canonical version."
       emptyAction={
         canAuthor && (
@@ -76,7 +76,7 @@ export const VariantsModal = ({
             className="btn-outline text-xs"
             onClick={() => onOpenChange(false)}
           >
-            Create a variant
+            Write another take
           </Link>
         )
       }

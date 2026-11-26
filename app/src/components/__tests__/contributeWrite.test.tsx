@@ -265,7 +265,12 @@ describe("Contribute opens on the Write step", () => {
       "2Check",
     ]);
     expect(screen.getByText("Step 1 of 2")).toBeTruthy();
-    for (const choice of ["Guide", "Guide Request", "Variant", "Objective"]) {
+    for (const choice of [
+      "Guide",
+      "Guide Request",
+      "Another Take",
+      "Objective",
+    ]) {
       expect(screen.queryByRole("button", { name: choice })).toBeNull();
     }
 

@@ -48,7 +48,7 @@ export const VariantInfo = ({
   submitting,
   isDirty,
   isSynced,
-  title = "Variant Info",
+  title = "Another Take",
 }: PropTypes) => {
   const tabs = [
     {

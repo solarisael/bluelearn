@@ -85,7 +85,7 @@ function RouteComponent() {
   const guideMenuItems = [];
   if (canAuthor && !variant.is_official) {
     guideMenuItems.push({
-      label: "Create Variant",
+      label: "Write Another Take",
       to: `/contribute?contributionType=variant&slug=${slug}`,
       icon: <Plus className="h-4 w-4" />,
     });
@@ -167,7 +167,7 @@ function RouteComponent() {
               <Button
                 variant="outline"
                 size="lg"
-                aria-label="Upvote variant"
+                aria-label="Upvote this take"
                 aria-pressed={vote?.direction === "up"}
                 disabled={submitting}
                 onClick={() => upvote()}
@@ -183,7 +183,7 @@ function RouteComponent() {
               <Button
                 variant="outline"
                 size="lg"
-                aria-label="Downvote variant"
+                aria-label="Downvote this take"
                 aria-pressed={vote?.direction === "down"}
                 disabled={submitting}
                 onClick={() => setDownvoteOpen(true)}
