@@ -8,7 +8,7 @@ import type { ContributionType } from "@/types/contributions";
 import ContributionFlow from "@/components/contribute/ContributionFlow";
 import { requireSession } from "@/lib/auth";
 import { useAuth, useSuspensionStatus } from "@/lib/authContext";
-import { flows } from "@/lib/contributionFlow";
+import { contributeReturnAddress, flows } from "@/lib/contributionFlow";
 import { RejectionFeedback } from "@/components/review/RejectionFeedback";
 import { ErrorFallback } from "@/components/ErrorFallback";
 import { AccountStatusNotice } from "@/components/AccountStatusNotice";
@@ -45,7 +45,6 @@ function typeFromSearch({
 // resumed guide/variant draft, or any road but objectives.
 // Objective drafts always ride with kind=objective (ActivityTable, ReviewSidebar),
 // so a bare draft id is a guide or variant.
-// Only objective work passes through.
 export function requestsGuideAuthoring(search: ContributeSearch) {
   if (search.todoTitle || search.todos) return true;
   if (search.draft && search.kind !== "objective") return true;
@@ -189,18 +188,12 @@ function ContributePage() {
     navigate({ search: {}, replace: true });
   };
 
-  // The way back from signing in leaves out the request seed: it would start a
-  // fresh guide over the one she wrote, which this browser already keeps.
   const handleSignIn = () => {
     const { pathname, searchStr } = router.state.location;
-    const back = new URLSearchParams(searchStr);
-    back.delete("todoTitle");
-    back.delete("todoSummary");
-    const query = back.toString();
 
     navigate({
       to: "/login",
-      search: { redirect: query ? `${pathname}?${query}` : pathname },
+      search: { redirect: contributeReturnAddress(pathname, searchStr) },
     });
   };
 

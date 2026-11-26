@@ -56,7 +56,7 @@ export const GuideSubmitModal = ({
             {title}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Your work goes into the review queue, where a curator checks it
+            Your work goes into the review queue, where a verifier checks it
             against the Guide Guidelines. Nothing is published until it is
             approved. If changes are needed, you will get feedback and can
             resubmit.

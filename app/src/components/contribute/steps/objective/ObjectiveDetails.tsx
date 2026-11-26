@@ -52,7 +52,6 @@ type PropTypes = {
   subjects: Array<SubjectOption>;
   showChangeSummary?: boolean;
   invalidFields?: ReadonlySet<string>;
-  hideBackBtn?: boolean;
   onSaveDraft?: () => void;
   submitting?: boolean;
   isDirty?: boolean;
@@ -66,7 +65,6 @@ export const ObjectiveDetails = ({
   subjects,
   showChangeSummary = false,
   invalidFields,
-  hideBackBtn,
   onSaveDraft,
   submitting,
   isDirty,
@@ -111,7 +109,7 @@ export const ObjectiveDetails = ({
         title={"Objective Details"}
         Stepper={Stepper}
         type="objective"
-        hideBackBtn={hideBackBtn}
+        hideBackBtn
         onSaveDraft={onSaveDraft}
         submitting={submitting}
         isDirty={isDirty}

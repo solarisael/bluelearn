@@ -4,8 +4,7 @@ export const flows = {
     // Write keeps the old "guide-info" id, which SelectDraftModal and older
     // URLs still write.
     { id: "guide-info", title: "Write" },
-    { id: "guide-details", title: "Details" },
-    { id: "preview-guide", title: "Preview" },
+    { id: "guide-check", title: "Check" },
   ],
 
   variant: [
@@ -25,3 +24,15 @@ export const flows = {
     { id: "guide-request-details", title: "Guide Request Details" },
   ],
 } as const;
+
+// The page to come back to after signing in from Contribute. It leaves out the
+// request seed: that would start a fresh guide over the one she wrote, which
+// this browser already keeps.
+export function contributeReturnAddress(pathname: string, searchStr: string) {
+  const back = new URLSearchParams(searchStr);
+  back.delete("todoTitle");
+  back.delete("todoSummary");
+  const query = back.toString();
+
+  return query ? `${pathname}?${query}` : pathname;
+}

@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentType, ReactNode } from "react";
@@ -100,7 +101,7 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
-// Option lists only fill the Details pickers; saving goes through the real client.
+// Option lists only fill the Check pickers; saving goes through the real client.
 vi.mock("@/lib/api/subjects", () => ({
   listSubjects: () => Promise.resolve([]),
 }));
@@ -165,14 +166,14 @@ const saveDraft = () =>
   );
 
 const createdGuide = async () => {
-  await waitFor(() =>
-    expect(sent.filter((request) => request.method === "POST")).toHaveLength(1)
-  );
+  const creates = () =>
+    sent.filter(
+      (request) =>
+        request.method === "POST" && new URL(request.url).pathname === "/guides"
+    );
+  await waitFor(() => expect(creates()).toHaveLength(1));
 
-  const [request] = sent.filter((r) => r.method === "POST");
-  expect(new URL(request.url).pathname).toBe("/guides");
-
-  return request.body;
+  return creates()[0].body;
 };
 
 beforeEach(() => {
@@ -199,6 +200,13 @@ beforeEach(() => {
       return Promise.resolve(Response.json(titleMatches));
     }
 
+    // No search answers here; Check stays as the writer left it.
+    if (new URL(url).pathname === "/guide-proposals") {
+      return Promise.resolve(
+        Response.json({ subjects: [], summary: "", engine: "none" })
+      );
+    }
+
     return Promise.resolve(
       Response.json({ revision_id: "revision-1" }, { status: 201 })
     );
@@ -220,10 +228,9 @@ describe("Contribute opens on the Write step", () => {
 
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
       "1Write",
-      "2Details",
-      "3Preview",
+      "2Check",
     ]);
-    expect(screen.getByText("Step 1 of 3")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 2")).toBeTruthy();
     for (const choice of ["Guide", "Guide Request", "Variant", "Objective"]) {
       expect(screen.queryByRole("button", { name: choice })).toBeNull();
     }
@@ -263,7 +270,7 @@ describe("Contribute opens on the Write step", () => {
     await waitFor(() => expect(document.activeElement).toBe(editor));
   });
 
-  it("keeps every other field on Details, with no title there", async () => {
+  it("keeps every other field on Check, with no title there", async () => {
     renderContribute({});
     fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
 
@@ -271,10 +278,52 @@ describe("Contribute opens on the Write step", () => {
       await screen.findByPlaceholderText("Write a summary for your guide.")
     ).toBeTruthy();
     expect(screen.getByText("Existing Subjects")).toBeTruthy();
-    expect(screen.getByText("Existing Prerequisite Guides")).toBeTruthy();
+    expect(screen.getByText("Read first")).toBeTruthy();
+    expect(screen.getByText("Missing Guides")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Practical" })).toBeTruthy();
+    expect(screen.getByText("Disclaimers")).toBeTruthy();
     expect(screen.queryByLabelText(/^title/i)).toBeNull();
-    expect(screen.getByText("Step 2 of 3")).toBeTruthy();
+    expect(screen.getByText("Step 2 of 2")).toBeTruthy();
+  });
+
+  it("holds the title, the editor, the title matches and the rail, and nothing else", async () => {
+    titleMatches = {
+      guides: [],
+      requests: [
+        {
+          id: "0f6b2c1e-8d4a-4e7b-9c3f-2a1d5e6b7c8d",
+          title: "Loop invariants",
+          summary: "Reason about each iteration.",
+          objective_slug: null,
+          objective_title: null,
+        },
+      ],
+    };
+    renderContribute({});
+    fireEvent.change(titleField(), { target: { value: "Loop invariants" } });
+    await screen.findByText("Guide someone asked for");
+
+    // Everything under the step's header: the rail and the writing beside it.
+    const step = within(screen.getByRole("complementary").parentElement!);
+    const editor = await editorSurface();
+
+    expect(step.getAllByRole("textbox")).toEqual([titleField(), editor]);
+    expect(
+      step
+        .getAllByRole("button")
+        .map(
+          (button) => button.getAttribute("aria-label") ?? button.textContent
+        )
+    ).toEqual([
+      "Add guide draft",
+      "Delete guide",
+      "Collapse sidebar",
+      "1Loop invariants",
+      "Write it for them",
+    ]);
+    expect(step.queryByText("Summary")).toBeNull();
+    expect(step.queryByText("Existing Subjects")).toBeNull();
+    expect(step.queryByText("Disclaimers")).toBeNull();
   });
 });
 

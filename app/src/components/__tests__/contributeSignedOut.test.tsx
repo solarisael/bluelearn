@@ -38,9 +38,11 @@ vi.hoisted(() => {
   vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "publishable-key");
 });
 
-// Option lists only fill the Details pickers.
+const ALGORITHMS = "10000000-0000-4000-8000-000000000003";
+
+// Option lists only fill the Check pickers.
 vi.mock("@/lib/api/subjects", () => ({
-  listSubjects: () => Promise.resolve([]),
+  listSubjects: () => Promise.resolve([{ id: ALGORITHMS, name: "Algorithms" }]),
 }));
 vi.mock("@/lib/api/guides", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -155,6 +157,17 @@ const fakeServers = (input: RequestInfo | URL, init: RequestInit = {}) => {
     body: typeof init.body === "string" ? JSON.parse(init.body) : null,
   });
 
+  // The API asks no session for proposals.
+  if (url.pathname === "/guide-proposals") {
+    return Promise.resolve(
+      Response.json({
+        subjects: [{ id: ALGORITHMS, name: "Algorithms", score: 0.84 }],
+        summary: "A paragraph written before any account.",
+        engine: "hybrid",
+      })
+    );
+  }
+
   if (!signedIn) {
     return Promise.resolve(
       Response.json({ error: "Unauthorized" }, { status: 401 })
@@ -173,6 +186,7 @@ const fakeServers = (input: RequestInfo | URL, init: RequestInit = {}) => {
       },
     },
     "/guides": { revision_id: "door-revision" },
+    "/me/drafts": { guide_drafts: [] },
     "/media/upload": { url: "http://media.test/door.png" },
     "/guide-revisions/door-revision/submit": { review_case_id: "door-case" },
   };
@@ -266,12 +280,14 @@ const submitForReview = async () => {
   fireEvent.click(within(dialog).getByRole("button", { name: /^submit\b/i }));
 };
 
-// Page loads also read (Preview asks /me for the author name); a save or an
-// upload only ever writes.
+// Check asks for proposals, which reads by POST; a save or an upload only
+// ever writes.
 const writesSince = (count: number) =>
   apiRequests
     .slice(count)
-    .filter(({ method }) => method !== "GET")
+    .filter(
+      ({ method, path }) => method !== "GET" && path !== "/guide-proposals"
+    )
     .map(({ method, path }) => `${method} ${path}`);
 
 const writtenGuide = (): GuideContribution => ({
@@ -461,16 +477,16 @@ describe("Submit with no session", () => {
       type: "guide",
       data: writtenGuide(),
       revisionId: null,
-      step: "preview-guide",
+      step: "guide-check",
       updatedAt: Date.now(),
     });
-    const router = openSite("/contribute?step=preview-guide");
+    const router = openSite("/contribute?step=guide-check");
 
     await submitForReview();
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(router.state.location.search).toEqual({
-      redirect: "/contribute?step=preview-guide",
+      redirect: "/contribute?step=guide-check",
     });
     expect(
       await screen.findByText("Sign in to submit your guide.")
@@ -479,16 +495,16 @@ describe("Submit with no session", () => {
     expect(writesSince(0)).toEqual([]);
     expect(
       screen.getByRole("link", { name: "Create one" }).getAttribute("href")
-    ).toBe("/register?redirect=%2Fcontribute%3Fstep%3Dpreview-guide");
+    ).toBe("/register?redirect=%2Fcontribute%3Fstep%3Dguide-check");
 
     signInOnThePage();
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/contribute")
     );
-    expect(router.state.location.search).toEqual({ step: "preview-guide" });
+    expect(router.state.location.search).toEqual({ step: "guide-check" });
     expect(
-      await screen.findByText("Words written before an account.")
+      await screen.findByRole("button", { name: /Door trip guide/ })
     ).toBeTruthy();
 
     await submitForReview();
@@ -496,7 +512,11 @@ describe("Submit with no session", () => {
     expect(
       await screen.findByText("Submitted for review: Door trip guide")
     ).toBeTruthy();
-    expect(apiRequests.filter((r) => r.method === "POST")).toMatchObject([
+    expect(
+      apiRequests.filter(
+        (r) => r.method === "POST" && r.path !== "/guide-proposals"
+      )
+    ).toMatchObject([
       {
         path: "/guides",
         signedIn: true,
@@ -559,7 +579,7 @@ describe("Submit with no session", () => {
 describe("The way to sign up", () => {
   it("keeps the return address through the form and the email link", async () => {
     const router = openSite(
-      "/login?redirect=%2Fcontribute%3Fstep%3Dpreview-guide"
+      "/login?redirect=%2Fcontribute%3Fstep%3Dguide-check"
     );
 
     fireEvent.click(await screen.findByRole("link", { name: "Create one" }));
@@ -587,21 +607,21 @@ describe("The way to sign up", () => {
     expect(router.state.location.search).toEqual({
       email: "door-new@example.test",
       sent: true,
-      redirect: "/contribute?step=preview-guide",
+      redirect: "/contribute?step=guide-check",
     });
 
     const link = new URL(emailLinks.get("/auth/v1/signup") ?? "");
     expect(link.pathname).toBe("/login");
     expect(link.searchParams.get("redirect")).toBe(
-      "/contribute?step=preview-guide"
+      "/contribute?step=guide-check"
     );
     expect(
       screen.getByRole("link", { name: "Sign in" }).getAttribute("href")
-    ).toBe("/login?redirect=%2Fcontribute%3Fstep%3Dpreview-guide");
+    ).toBe("/login?redirect=%2Fcontribute%3Fstep%3Dguide-check");
   });
 
   it.each([
-    ["%2Fcontribute%3Fstep%3Dpreview-guide", "/contribute?step=preview-guide"],
+    ["%2Fcontribute%3Fstep%3Dguide-check", "/contribute?step=guide-check"],
     ["%2F%2Fevil.example", null],
   ])(
     "puts redirect=%s on the link the resend button sends",
@@ -622,7 +642,7 @@ describe("The way to sign up", () => {
   );
 
   it.each([
-    ["%2Fcontribute%3Fstep%3Dpreview-guide", "/contribute?step=preview-guide"],
+    ["%2Fcontribute%3Fstep%3Dguide-check", "/contribute?step=guide-check"],
     ["%2F%2Fevil.example", undefined],
   ])(
     "keeps redirect=%s when a sign-in still needs the email verified",
@@ -646,8 +666,8 @@ describe("The way to sign up", () => {
 
 describe("A signed-in person on the way to sign up", () => {
   it.each([
-    "/register?redirect=%2Fcontribute%3Fstep%3Dpreview-guide",
-    "/verify-email?redirect=%2Fcontribute%3Fstep%3Dpreview-guide",
+    "/register?redirect=%2Fcontribute%3Fstep%3Dguide-check",
+    "/verify-email?redirect=%2Fcontribute%3Fstep%3Dguide-check",
   ])("goes on to the return address from %s", async (path) => {
     await signInFirst();
     const router = openSite(path);
@@ -655,7 +675,7 @@ describe("A signed-in person on the way to sign up", () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/contribute")
     );
-    expect(router.state.location.search).toEqual({ step: "preview-guide" });
+    expect(router.state.location.search).toEqual({ step: "guide-check" });
   });
 
   it.each([
@@ -678,7 +698,7 @@ describe("Signing out", () => {
       type: "guide",
       data: writtenGuide(),
       revisionId: null,
-      step: "preview-guide",
+      step: "guide-check",
       updatedAt: Date.now(),
     });
 
@@ -687,5 +707,66 @@ describe("Signing out", () => {
 
     await signOut();
     expect(getStoredDraftsByType("guide")).toEqual([]);
+  });
+});
+
+describe("Check with no session", () => {
+  it("shows the proposals, and asks nothing that needs an account", async () => {
+    openSite("/contribute");
+    fireEvent.change(await titleField(), { target: { value: "Door guide" } });
+    fireEvent.change(await bodyField(), {
+      target: { value: "A paragraph written before any account." },
+    });
+    fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
+
+    expect(
+      await screen.findByRole("button", { name: "Remove Algorithms" })
+    ).toBeTruthy();
+    expect(
+      apiRequests.filter(({ path }) => path === "/guide-proposals")
+    ).toMatchObject([{ method: "POST", signedIn: false }]);
+    expect(apiRequests.filter(({ path }) => path.startsWith("/me"))).toEqual(
+      []
+    );
+  });
+});
+
+describe("Select Existing Draft", () => {
+  const openDraftPicker = async () => {
+    fireEvent.keyDown(
+      await screen.findByRole("button", { name: "Add guide draft" }),
+      { key: "Enter" }
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Select existing draft" })
+    );
+
+    return screen.findByRole("dialog");
+  };
+
+  it("offers the sign-in instead of asking for the account's drafts", async () => {
+    openSite("/contribute?todoTitle=Loop+invariants&todos=door-todo");
+    const dialog = await openDraftPicker();
+
+    expect(
+      within(dialog).getByText(/sign in to add the drafts saved/i)
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByRole("link", { name: "Sign in" }).getAttribute("href")
+    ).toBe("/login?redirect=%2Fcontribute%3Ftodos%3Ddoor-todo");
+    expect(apiRequests.filter(({ path }) => path === "/me/drafts")).toEqual([]);
+  });
+
+  it("asks a signed-in writer's account for its drafts", async () => {
+    await signInFirst();
+    openSite("/contribute");
+    const dialog = await openDraftPicker();
+
+    await waitFor(() =>
+      expect(
+        apiRequests.filter(({ path }) => path === "/me/drafts")
+      ).toMatchObject([{ method: "GET", signedIn: true }])
+    );
+    expect(within(dialog).queryByRole("link", { name: "Sign in" })).toBeNull();
   });
 });

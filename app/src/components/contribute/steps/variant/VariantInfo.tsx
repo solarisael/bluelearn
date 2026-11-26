@@ -30,7 +30,6 @@ type PropTypes = {
   submitting?: boolean;
   isDirty?: boolean;
   isSynced?: boolean;
-  hideBackBtn?: boolean;
 
   title?: string;
 };
@@ -49,7 +48,6 @@ export const VariantInfo = ({
   submitting,
   isDirty,
   isSynced,
-  hideBackBtn,
   title = "Variant Info",
 }: PropTypes) => {
   const tabs = [
@@ -84,7 +82,7 @@ export const VariantInfo = ({
         title={title}
         Stepper={Stepper}
         type={type}
-        hideBackBtn={hideBackBtn}
+        hideBackBtn
         onSaveDraft={onSaveDraft}
         submitting={submitting}
         isDirty={isDirty}
