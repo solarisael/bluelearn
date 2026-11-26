@@ -59,6 +59,10 @@ vi.mock("@/lib/api/objectiveRevisions", () => ({
   updateObjectiveRevision: vi.fn(),
 }));
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
+// These tests are not about the read-first map, which needs a browser's layout.
+vi.mock("@/components/graph/GuidePlaceMap", () => ({
+  GuidePlaceMap: () => null,
+}));
 
 const CLAIM_CONFLICT_MESSAGE =
   "Another guide claiming this todo is already in review";

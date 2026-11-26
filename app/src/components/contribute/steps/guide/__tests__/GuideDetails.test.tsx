@@ -13,6 +13,11 @@ import type { GuideContribution } from "@/types/contributions";
 
 import { GuideDetails } from "@/components/contribute/steps/guide/GuideDetails";
 
+// These tests are not about the read-first map, which needs a browser's layout.
+vi.mock("@/components/graph/GuidePlaceMap", () => ({
+  GuidePlaceMap: () => null,
+}));
+
 const guide: GuideContribution = {
   type: "theoretical",
   title: "Binary search",

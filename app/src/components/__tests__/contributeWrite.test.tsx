@@ -109,6 +109,10 @@ vi.mock("@/lib/api/guides", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   listGuides: () => Promise.resolve([]),
 }));
+// These tests are not about the read-first map, which needs a browser's layout.
+vi.mock("@/components/graph/GuidePlaceMap", () => ({
+  GuidePlaceMap: () => null,
+}));
 
 // The rich editor needs a real browser; this stand-in keeps its writing surface.
 vi.mock("@/components/contribute/editor/Editor", () => ({

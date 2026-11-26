@@ -48,6 +48,10 @@ vi.mock("@/lib/api/guides", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   listGuides: () => Promise.resolve([]),
 }));
+// These tests are not about the read-first map, which needs a browser's layout.
+vi.mock("@/components/graph/GuidePlaceMap", () => ({
+  GuidePlaceMap: () => null,
+}));
 
 // The rich editor and the reader need a real browser. These stand-ins keep
 // the text, and the editor's image upload, which puts the image in the body.
