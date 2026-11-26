@@ -63,6 +63,21 @@ vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 vi.mock("@/components/graph/GuidePlaceMap", () => ({
   GuidePlaceMap: () => null,
 }));
+// jsdom has no matchMedia; the draft rail asks it whether the screen is wide.
+beforeEach(() => {
+  vi.stubGlobal(
+    "matchMedia",
+    () =>
+      ({
+        matches: true,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList
+  );
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const CLAIM_CONFLICT_MESSAGE =
   "Another guide claiming this todo is already in review";

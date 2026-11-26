@@ -138,6 +138,7 @@ type SentRequest = {
 const sent: Array<SentRequest> = [];
 
 let titleMatches: TitleMatches = { guides: [], requests: [] };
+let wideScreen = true;
 
 const createLocalStorageMock = () => {
   const store = new Map<string, string>();
@@ -193,6 +194,17 @@ beforeEach(() => {
 
   sent.length = 0;
   titleMatches = { guides: [], requests: [] };
+  wideScreen = true;
+  // jsdom has no matchMedia; the draft rail asks it whether the screen is wide.
+  vi.stubGlobal(
+    "matchMedia",
+    () =>
+      ({
+        matches: wideScreen,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList
+  );
   vi.stubGlobal("fetch", (url: string, init: RequestInit = {}) => {
     sent.push({
       method: init.method ?? "GET",
@@ -328,6 +340,49 @@ describe("Contribute opens on the Write step", () => {
     expect(step.queryByText("Summary")).toBeNull();
     expect(step.queryByText("Existing Subjects")).toBeNull();
     expect(step.queryByText("Disclaimers")).toBeNull();
+  });
+
+  it("starts the draft rail closed on a narrow screen, and its button opens it", async () => {
+    wideScreen = false;
+    renderContribute({});
+
+    expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Add guide draft" })
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }));
+    expect(
+      screen.getByRole("button", { name: "Add guide draft" })
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(
+      screen.queryByRole("button", { name: "Add guide draft" })
+    ).toBeNull();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
+    await screen.findByPlaceholderText("Write a summary for your guide.");
+    expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Add guide draft" })
+    ).toBeNull();
+  });
+
+  it("opens the draft rail on a wide screen, on Write and on Check", async () => {
+    renderContribute({});
+
+    expect(
+      screen.getByRole("button", { name: "Add guide draft" })
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
+    await screen.findByPlaceholderText("Write a summary for your guide.");
+    expect(
+      screen.getByRole("button", { name: "Add guide draft" })
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
   });
 });
 

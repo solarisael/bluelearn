@@ -11,6 +11,7 @@ import {
 import type { GuideContribution } from "@/types/contributions";
 
 import { cn } from "@/lib/utils";
+import { useGraphDirection } from "@/lib/graphDirection";
 
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,10 @@ export const EditorSidebar = ({
   onAddGuide,
   onDeleteGuide,
 }: Props) => {
-  const [collapsed, setCollapsed] = useState(false);
+  // The graph turns vertical below the md breakpoint; there the rail would
+  // leave no room to write, so it starts closed.
+  const narrow = useGraphDirection() === "vertical";
+  const [collapsed, setCollapsed] = useState(narrow);
   const [selectDraftModalOpen, setSelectDraftModalOpen] = useState(false);
   const [selectedDrafts, setSelectedDrafts] = useState<Array<string>>([]);
 
