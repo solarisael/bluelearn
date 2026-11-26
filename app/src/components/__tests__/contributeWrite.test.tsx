@@ -1,0 +1,301 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ComponentType, ReactNode } from "react";
+import type { ContributeSearch } from "@/routes/contribute";
+import { Route } from "@/routes/contribute";
+import {
+  clearAllStoredDrafts,
+  createLocalDraftId,
+  setStoredDraft,
+} from "@/lib/contributionStorage";
+import { TooltipProvider } from "@/components/ui/tooltip";
+
+type AuthState = {
+  roles: Array<string>;
+  status: "active" | "suspended";
+};
+
+const { routeState, authState } = vi.hoisted(() => {
+  // The real API client builds its URLs from this when the module loads.
+  vi.stubEnv("VITE_API_BASE", "http://api.test");
+
+  const route: { search: ContributeSearch } = { search: {} };
+  const auth: AuthState = { roles: [], status: "active" };
+
+  return { routeState: route, authState: auth };
+});
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (options: object) => ({
+    options,
+    fullPath: "/contribute",
+    useSearch: () => routeState.search,
+  }),
+  useNavigate: () => () => Promise.resolve(),
+  useRouter: () => ({ invalidate: () => Promise.resolve() }),
+  Link: ({ children, to }: { children: ReactNode; to: string }) => (
+    <a href={to}>{children}</a>
+  ),
+}));
+
+vi.mock("@/lib/auth", () => ({ requireSession: vi.fn() }));
+vi.mock("@/lib/authContext", () => ({
+  useAuth: () => ({
+    roles: authState.roles,
+    currentProfile: { is_suspended: authState.status === "suspended" },
+    refreshIdentity: vi.fn(),
+  }),
+  useSuspensionStatus: () => authState.status,
+}));
+vi.mock("@/lib/supabase", () => ({
+  supabase: {
+    auth: {
+      getSession: () => Promise.resolve({ data: { session: null } }),
+    },
+  },
+}));
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+}));
+
+// Option lists only fill the Details pickers; saving goes through the real client.
+vi.mock("@/lib/api/subjects", () => ({
+  listSubjects: () => Promise.resolve([]),
+}));
+vi.mock("@/lib/api/guides", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  listGuides: () => Promise.resolve([]),
+}));
+
+// The rich editor needs a real browser; this stand-in keeps its writing surface.
+vi.mock("@/components/contribute/editor/Editor", () => ({
+  default: ({ value }: { value?: string }) => (
+    <div
+      role="textbox"
+      aria-label="Guide body"
+      contentEditable
+      suppressContentEditableWarning
+      tabIndex={0}
+    >
+      {value}
+    </div>
+  ),
+}));
+
+type SentRequest = {
+  method: string;
+  url: string;
+  body: Record<string, unknown> | null;
+};
+
+const sent: Array<SentRequest> = [];
+
+const createLocalStorageMock = () => {
+  const store = new Map<string, string>();
+  return {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => store.set(key, value),
+    removeItem: (key: string) => store.delete(key),
+  };
+};
+
+const ContributeRoute = Route.options.component as ComponentType;
+
+const renderContribute = (search: ContributeSearch) => {
+  routeState.search = search;
+
+  render(
+    <TooltipProvider>
+      <ContributeRoute />
+    </TooltipProvider>
+  );
+};
+
+const titleField = () => screen.getByLabelText(/^title/i);
+const editorSurface = () => screen.findByRole("textbox", { name: "Guide body" });
+
+const saveDraft = () =>
+  fireEvent.click(
+    screen.getAllByRole("button", { name: /^save drafts?$/i })[0]
+  );
+
+const createdGuide = async () => {
+  await waitFor(() =>
+    expect(sent.filter((request) => request.method === "POST")).toHaveLength(
+      1
+    )
+  );
+
+  const [request] = sent.filter((r) => r.method === "POST");
+  expect(new URL(request.url).pathname).toBe("/guides");
+
+  return request.body;
+};
+
+beforeEach(() => {
+  Object.defineProperty(window, "localStorage", {
+    value: createLocalStorageMock(),
+    writable: true,
+    configurable: true,
+  });
+  clearAllStoredDrafts();
+
+  authState.roles = [];
+  authState.status = "active";
+
+  sent.length = 0;
+  vi.stubGlobal("fetch", (url: string, init: RequestInit = {}) => {
+    sent.push({
+      method: init.method ?? "GET",
+      url,
+      body: typeof init.body === "string" ? JSON.parse(init.body) : null,
+    });
+
+    return Promise.resolve(
+      Response.json({ revision_id: "revision-1" }, { status: 201 })
+    );
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("Contribute opens on the Write step", () => {
+  it("puts the cursor in an empty title on a road with no type step", async () => {
+    renderContribute({});
+
+    const title = titleField();
+    expect(document.activeElement).toBe(title);
+    expect((title as HTMLInputElement).maxLength).toBe(100);
+
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "1Write",
+      "2Details",
+      "3Preview",
+    ]);
+    expect(screen.getByText("Step 1 of 3")).toBeTruthy();
+    for (const choice of ["Guide", "Guide Request", "Variant", "Objective"]) {
+      expect(screen.queryByRole("button", { name: choice })).toBeNull();
+    }
+
+    // Typing a title never pulls the cursor into the editor that just opened.
+    await editorSurface();
+    fireEvent.change(title, { target: { value: "Binary search" } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(title);
+  });
+
+  it("brings back a stored guide on Write with the cursor in its text", async () => {
+    setStoredDraft({
+      localDraftId: createLocalDraftId(),
+      type: "guide",
+      data: {
+        type: "theoretical",
+        title: "Graph traversal",
+        summary: "",
+        body: "Start from one node.",
+        subjects: [],
+        newSubjects: [],
+        prereqs: [],
+        requests: [],
+        disclaimers: [],
+      },
+      revisionId: null,
+      step: "guide-info",
+      updatedAt: Date.now(),
+    });
+
+    renderContribute({});
+
+    expect((titleField() as HTMLInputElement).value).toBe("Graph traversal");
+    const editor = await editorSurface();
+    expect(editor.textContent).toBe("Start from one node.");
+    await waitFor(() => expect(document.activeElement).toBe(editor));
+  });
+
+  it("keeps every other field on Details, with no title there", async () => {
+    renderContribute({});
+    fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
+
+    expect(
+      await screen.findByPlaceholderText("Write a summary for your guide.")
+    ).toBeTruthy();
+    expect(screen.getByText("Existing Subjects")).toBeTruthy();
+    expect(screen.getByText("Existing Prerequisite Guides")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Practical" })).toBeTruthy();
+    expect(screen.queryByLabelText(/^title/i)).toBeNull();
+    expect(screen.getByText("Step 2 of 3")).toBeTruthy();
+  });
+});
+
+describe("A request card", () => {
+  it("lands on Write with its title and claims the request on the first save", async () => {
+    renderContribute({
+      todoTitle: "Loop invariants",
+      todoSummary: "Reason about each iteration.",
+      todos: "todo-a,todo-b",
+    });
+
+    expect((titleField() as HTMLInputElement).value).toBe("Loop invariants");
+    const editor = await editorSurface();
+    await waitFor(() => expect(document.activeElement).toBe(editor));
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
+    const summary = await screen.findByPlaceholderText(
+      "Write a summary for your guide."
+    );
+    expect((summary as HTMLTextAreaElement).value).toBe(
+      "Reason about each iteration."
+    );
+
+    saveDraft();
+
+    expect(await createdGuide()).toMatchObject({
+      title: "Loop invariants",
+      summary: "Reason about each iteration.",
+      requestClaims: ["todo-a", "todo-b"],
+    });
+  });
+
+  it("is the only start that claims a request", async () => {
+    renderContribute({});
+
+    fireEvent.change(titleField(), { target: { value: "Recursion" } });
+    saveDraft();
+
+    expect(await createdGuide()).toMatchObject({
+      title: "Recursion",
+      requestClaims: [],
+    });
+  });
+});
+
+describe("A suspended curator", () => {
+  beforeEach(() => {
+    authState.roles = ["curator"];
+    authState.status = "suspended";
+  });
+
+  it("is refused the guide road that Contribute opens", () => {
+    renderContribute({});
+
+    expect(screen.getByText("Account suspended")).toBeTruthy();
+    expect(screen.queryByLabelText(/^title/i)).toBeNull();
+  });
+
+  it("may still open the objective road", () => {
+    renderContribute({ contributionType: "objective" });
+
+    expect(screen.queryByText("Account suspended")).toBeNull();
+    expect(screen.getByText("Step 1 of 5")).toBeTruthy();
+  });
+});

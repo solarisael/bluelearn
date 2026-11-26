@@ -94,7 +94,7 @@ afterEach(() => {
 });
 
 describe("GuideDetails when editing a guide", () => {
-  it("shows the change summary above the title when base fields are hidden", () => {
+  it("shows the change summary but no title when base fields are hidden", () => {
     const onChangeSummaryChange = vi.fn();
 
     render(
@@ -111,12 +111,9 @@ describe("GuideDetails when editing a guide", () => {
       />
     );
 
-    const changeSummaryLabel = screen.getByText("Change Summary");
-    const titleLabel = screen.getByText("Title");
-    expect(
-      changeSummaryLabel.compareDocumentPosition(titleLabel) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
+    expect(screen.getByText("Change Summary")).toBeTruthy();
+    expect(screen.getByText("Summary")).toBeTruthy();
+    expect(screen.queryByText("Title")).toBeNull();
 
     const changeSummary = screen.getByPlaceholderText("Describe what changed.");
     expect((changeSummary as HTMLTextAreaElement).value).toBe(
@@ -300,5 +297,16 @@ describe("Guide edit change summary initialization", () => {
     const changeSummary = await renderRevision("draft", "draft-id");
 
     expect(changeSummary.value).toBe("Clarify the example");
+  });
+
+  it("keeps the title on the edit page, above the change summary", async () => {
+    const changeSummary = await renderRevision("draft", "draft-id");
+    const title = screen.getByLabelText(/^title/i);
+
+    expect((title as HTMLInputElement).value).toBe("Binary search");
+    expect(
+      title.compareDocumentPosition(changeSummary) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 });

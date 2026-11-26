@@ -184,37 +184,6 @@ export const GuideDetails = ({
               required
               className="font-mono text-[14px] tracking-[0.08em] uppercase"
             >
-              Title
-            </FieldLabel>
-
-            <FieldDescription className="text-xs">
-              A clear, concise name for your guide.
-            </FieldDescription>
-          </div>
-
-          <Input
-            id="title"
-            type="text"
-            autoComplete="title"
-            maxLength={100}
-            placeholder="Choose a title. (Maximum 100 characters)."
-            className="h-10 rounded-md"
-            required
-            value={guideContData.title}
-            onChange={(e) =>
-              onGuideChange({
-                title: e.target.value,
-              })
-            }
-          />
-        </Field>
-
-        <Field className="space-y-2">
-          <div className="space-y-1">
-            <FieldLabel
-              required
-              className="font-mono text-[14px] tracking-[0.08em] uppercase"
-            >
               Summary
             </FieldLabel>
 

@@ -8,6 +8,7 @@ import { Pagination } from "@/components/Pagination";
 import { Route as ObjectiveRoute } from "@/routes/objectives/$slug/index";
 
 import { listObjectives } from "@/lib/api/objectives";
+import { useAuth } from "@/lib/authContext";
 import { formatDate, formatDuration } from "@/lib/guideUtils";
 import { buildPageMeta } from "@/lib/seo";
 
@@ -33,13 +34,25 @@ export const Route = createFileRoute("/objectives/")({
 });
 
 function Shell({ children }: { children: React.ReactNode }) {
+  const { roles } = useAuth();
+
   return (
     <div className="mx-auto max-w-[1280px] bg-background">
       <section className="border-b px-8 py-8 lg:px-16">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex items-center justify-between gap-4">
           <h1 className="font-mono text-[14px] tracking-[0.08em] text-muted-foreground uppercase">
             Objectives
           </h1>
+
+          {roles.includes("curator") && (
+            <Link
+              to="/contribute"
+              search={{ contributionType: "objective" }}
+              className="btn-pri shrink-0"
+            >
+              Create Objective
+            </Link>
+          )}
         </div>
 
         <Separator className="mb-4 bg-border" />
