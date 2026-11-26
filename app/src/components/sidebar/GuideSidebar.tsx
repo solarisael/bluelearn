@@ -73,7 +73,7 @@ export const GuideSidebar = ({
 
       {/* Prerequisites */}
       {showPrerequisites && (
-        <CollapsibleSection defaultOpen={true} title="Prerequisites">
+        <CollapsibleSection defaultOpen={true} title="Read First">
           {prerequisiteCount === 0 ? (
             <p
               className="text-xs text-muted-foreground"

@@ -128,8 +128,8 @@ export const AddGuideNodeModal = ({
           </DialogTitle>
 
           <DialogDescription className="text-xs text-muted-foreground">
-            Add existing guides to the objective, with or without their
-            prerequisites, or request one that does not exist yet.
+            Add existing guides to the objective, with or without the guides to
+            read first, or request one that does not exist yet.
           </DialogDescription>
         </DialogHeader>
 
@@ -141,7 +141,7 @@ export const AddGuideNodeModal = ({
           <TabsList>
             <TabsTrigger value="existing">Existing guide</TabsTrigger>
             <TabsTrigger value="prerequisites">
-              Guide with prerequisites
+              Guide with what to read first
             </TabsTrigger>
             <TabsTrigger value="request">Request a guide</TabsTrigger>
           </TabsList>
@@ -159,7 +159,7 @@ export const AddGuideNodeModal = ({
 
           <TabsContent value="prerequisites" className="space-y-2 pt-4">
             <p className="text-xs text-muted-foreground">
-              The guide's prerequisites are added with it.
+              The guides to read first are added with it.
             </p>
             <Combobox
               multiple

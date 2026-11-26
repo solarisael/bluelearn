@@ -90,7 +90,7 @@ export function GuideMobileMenu({
               onSelect={() => setActiveModal("prerequisites")}
             >
               <ListChecks className="h-4 w-4" />
-              Prerequisites
+              Read First
             </DropdownMenuItem>
           )}
 

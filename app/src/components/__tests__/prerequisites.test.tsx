@@ -154,7 +154,7 @@ it("keeps prerequisites hidden on variant pages", () => {
       showPrerequisites={false}
     />
   );
-  expect(screen.queryByText("Prerequisites")).toBeNull();
+  expect(screen.queryByText("Read First")).toBeNull();
   expect(screen.queryByText(todo.title)).toBeNull();
 });
 

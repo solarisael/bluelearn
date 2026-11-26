@@ -24,7 +24,7 @@ const BLUE_CONCEPTS = [
   {
     slug: "what-is-a-knowledge-graph",
     label: "What is a Knowledge Graph?",
-    blurb: "Guides linked by prerequisite edges.",
+    blurb: "Guides linked by what to read first.",
   },
   {
     slug: "what-is-an-objective",

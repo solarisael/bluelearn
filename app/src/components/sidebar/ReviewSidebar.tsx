@@ -569,7 +569,7 @@ export const ReviewSidebar = ({
           {!isEdit && (
             <CollapsibleSection
               defaultOpen={true}
-              title={<p className="ml-auto">Prerequisite Guides</p>}
+              title={<p className="ml-auto">Guides to Read First</p>}
             >
               <ChangeSection
                 count={

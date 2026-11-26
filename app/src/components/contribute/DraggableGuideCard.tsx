@@ -47,7 +47,7 @@ export const DraggableGuideCard = ({
       }`}
       title={
         isBlocking
-          ? "Direct prerequisite link: the dragged guide can't cross this one"
+          ? "Direct read-first link: the dragged guide can't cross this one"
           : undefined
       }
     >
