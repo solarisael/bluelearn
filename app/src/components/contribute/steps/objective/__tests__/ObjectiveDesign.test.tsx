@@ -7,7 +7,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { ComponentType, ReactNode } from "react";
@@ -37,6 +37,7 @@ vi.mock("@xyflow/react", async () => {
     ReactFlow: ({
       nodes,
       edges,
+      connectionLineType,
       nodeTypes,
       onDelete,
       onConnectEnd,
@@ -52,7 +53,8 @@ vi.mock("@xyflow/react", async () => {
         data: unknown;
         position: { x: number; y: number };
       }>;
-      edges: Array<{ source: string; target: string }>;
+      edges: Array<{ source: string; target: string; type?: string }>;
+      connectionLineType: string;
       nodeTypes: Record<string, ComponentType<{ data: unknown }>>;
       onDelete: (deleted: {
         nodes: Array<unknown>;
@@ -84,6 +86,8 @@ vi.mock("@xyflow/react", async () => {
       <div
         data-testid="react-flow"
         data-edges={edges.map((e) => `${e.source}>${e.target}`).join(" ")}
+        data-edge-types={edges.map((e) => e.type).join(" ")}
+        data-connection-line={connectionLineType}
       >
         {nodes.map((node) => {
           const NodeComponent = nodeTypes[node.type];
@@ -117,17 +121,14 @@ vi.mock("@xyflow/react", async () => {
               <button onClick={() => onNodeDragStop({}, dropped, [dropped])}>
                 Drag {node.id}
               </button>
-              <button onClick={() => moveBy(40, -400)}>
+              <button onClick={() => moveBy(-400, -400)}>
                 Pull {node.id} across
               </button>
               <button onClick={() => moveBy(40, 10)}>
                 Nudge {node.id} along
               </button>
-              {(["top", "bottom"] as const).map((dot) => {
-                const fromHandle = {
-                  type:
-                    dot === "top" ? ("source" as const) : ("target" as const),
-                };
+              {(["source", "target"] as const).map((dot) => {
+                const fromHandle = { type: dot };
                 const endConnect = (isValid: boolean) =>
                   onConnectEnd(
                     { clientX: 10, clientY: 10 },
@@ -145,8 +146,8 @@ vi.mock("@xyflow/react", async () => {
                             // xyflow's loose-mode Connection names the start
                             // node the target when it left a target dot.
                             onConnect({
-                              source: dot === "top" ? node.id : other.id,
-                              target: dot === "top" ? other.id : node.id,
+                              source: dot === "source" ? node.id : other.id,
+                              target: dot === "source" ? other.id : node.id,
                               sourceHandle: null,
                               targetHandle: null,
                             });
@@ -172,6 +173,16 @@ vi.mock("@xyflow/react", async () => {
     Handle: () => null,
   };
 });
+
+// jsdom has no matchMedia; the canvas asks it whether the screen is wide.
+function showScreen(wide: boolean) {
+  window.matchMedia = () =>
+    ({
+      matches: wide,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }) as unknown as MediaQueryList;
+}
 
 vi.mock("@/lib/themeProvider", () => ({
   useTheme: () => ({ theme: "light" }),
@@ -274,6 +285,8 @@ function positionOf(title: string) {
 }
 
 describe("ObjectiveDesign", () => {
+  beforeEach(() => showScreen(true));
+
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
@@ -340,27 +353,61 @@ describe("ObjectiveDesign", () => {
     expect(container.querySelector('[data-slot="card"]')).toBeNull();
   });
 
-  it("adds a guide with its prerequisites, and only the guide stays a target", async () => {
-    const walkthrough: Walkthrough = {
-      nodes: [
-        walkthroughStep("base-loops", "Loops"),
-        walkthroughStep("base-rec", "Recursion"),
-      ],
-      edges: [{ from_id: "base-loops", to_id: "base-rec" }],
-    };
-    vi.mocked(getGuideWalkthrough).mockResolvedValue(walkthrough);
+  it.each([
+    [true, "x"],
+    [false, "y"],
+  ] as const)(
+    "adds a guide with its prerequisites, and only the guide stays a target (wide screen: %s, prerequisite first on %s)",
+    async (wide, levelAxis) => {
+      showScreen(wide);
+      const walkthrough: Walkthrough = {
+        nodes: [
+          walkthroughStep("base-loops", "Loops"),
+          walkthroughStep("base-rec", "Recursion"),
+        ],
+        edges: [{ from_id: "base-loops", to_id: "base-rec" }],
+      };
+      vi.mocked(getGuideWalkthrough).mockResolvedValue(walkthrough);
 
-    render(<DesignWithState initial={{ nodes: [], edges: [] }} />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Add with prerequisites" })
-    );
+      render(<DesignWithState initial={{ nodes: [], edges: [] }} />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Add with prerequisites" })
+      );
 
-    expect(getGuideWalkthrough).toHaveBeenCalledWith("recursion");
-    expect(await screen.findByText("Loops")).toBeTruthy();
-    expect(screen.getAllByText("Recursion")).toHaveLength(1);
-    expect(screen.getAllByText("Target guide")).toHaveLength(1);
-    expect(positionOf("Loops").y).toBeGreaterThan(positionOf("Recursion").y);
-  });
+      expect(getGuideWalkthrough).toHaveBeenCalledWith("recursion");
+      expect(await screen.findByText("Loops")).toBeTruthy();
+      expect(screen.getAllByText("Recursion")).toHaveLength(1);
+      expect(screen.getAllByText("Target guide")).toHaveLength(1);
+      const acrossAxis = levelAxis === "x" ? "y" : "x";
+      expect(positionOf("Loops")[levelAxis]).toBeLessThan(
+        positionOf("Recursion")[levelAxis]
+      );
+      expect(positionOf("Loops")[acrossAxis]).toBe(
+        positionOf("Recursion")[acrossAxis]
+      );
+    }
+  );
+
+  it.each([true, false])(
+    "draws every edge, and the line that follows a new connection, with square corners (wide screen: %s)",
+    (wide) => {
+      showScreen(wide);
+      render(
+        <DesignWithState
+          initial={{
+            nodes: [LOOPS, RECURSION_GUIDE],
+            edges: [
+              { id: drawnEdgeId("n1", "n2"), source: "n1", target: "n2" },
+            ],
+          }}
+        />
+      );
+      const flow = screen.getByTestId("react-flow");
+
+      expect(flow.dataset.edgeTypes).toBe("step");
+      expect(flow.dataset.connectionLine).toBe("step");
+    }
+  );
 
   it("leaves no prerequisites behind for a target deleted before its walkthrough arrives", async () => {
     let resolveWalkthrough: (walkthrough: Walkthrough) => void = () => {};
@@ -391,7 +438,7 @@ describe("ObjectiveDesign", () => {
     expect(screen.getByText(EMPTY_HINT)).toBeTruthy();
   });
 
-  it("returns a dropped node to its layout slot, below a guide added later that needs it", async () => {
+  it("returns a dropped node to its layout slot, before a guide added later that needs it", async () => {
     vi.mocked(getGuideWalkthrough).mockResolvedValue({
       nodes: [
         walkthroughStep("b1", "Loops"),
@@ -411,25 +458,37 @@ describe("ObjectiveDesign", () => {
     );
     expect(await screen.findByText("Recursion")).toBeTruthy();
     await waitFor(() =>
-      expect(positionOf("Loops").y).toBeGreaterThan(positionOf("Recursion").y)
+      expect(positionOf("Loops").x).toBeLessThan(positionOf("Recursion").x)
     );
 
     expect(positionOf("Loops")).not.toEqual({ x: 999, y: 999 });
-    expect(positionOf("Loops").y).toBeGreaterThan(positionOf("Recursion").y);
+    expect(positionOf("Loops").x).toBeLessThan(positionOf("Recursion").x);
   });
 
-  it("holds a node pulled toward another row inside its own, and returns it on release", () => {
-    render(<DesignWithState initial={{ nodes: [LOOPS], edges: [] }} />);
-    const slot = positionOf("Loops");
+  // The pull crosses into the next level whichever axis the levels lie on.
+  it.each([
+    [true, "x", "y"],
+    [false, "y", "x"],
+  ] as const)(
+    "holds a node pulled toward another level inside its own, and returns it on release (wide screen: %s, held on %s)",
+    (wide, levelAxis, acrossAxis) => {
+      showScreen(wide);
+      render(<DesignWithState initial={{ nodes: [LOOPS], edges: [] }} />);
+      const slot = positionOf("Loops");
+      const pull = { x: -400, y: -400 };
 
-    fireEvent.click(screen.getByRole("button", { name: "Pull n1 across" }));
-    const pulled = positionOf("Loops");
-    expect(pulled.x).toBe(slot.x + 40);
-    expect(Math.abs(pulled.y - slot.y)).toBeLessThan(100);
+      fireEvent.click(screen.getByRole("button", { name: "Pull n1 across" }));
+      const pulled = positionOf("Loops");
+      expect(pulled[acrossAxis]).toBe(slot[acrossAxis] + pull[acrossAxis]);
+      expect(Math.abs(pulled[levelAxis] - slot[levelAxis])).toBeLessThan(
+        Math.abs(pull[levelAxis])
+      );
+      expect(pulled[levelAxis]).not.toBe(slot[levelAxis]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Drag n1" }));
-    expect(positionOf("Loops")).toEqual(slot);
-  });
+      fireEvent.click(screen.getByRole("button", { name: "Drag n1" }));
+      expect(positionOf("Loops")).toEqual(slot);
+    }
+  );
 
   it("follows a nudge inside the row while dragging, and returns it on release", () => {
     render(<DesignWithState initial={{ nodes: [LOOPS], edges: [] }} />);
@@ -462,8 +521,8 @@ describe("ObjectiveDesign", () => {
   };
 
   it.each([
-    ["top", "n1>n2"],
-    ["bottom", "n2>n1"],
+    ["source", "n1>n2"],
+    ["target", "n2>n1"],
   ])("reads a drag from A's %s dot to B's dot as %s", (dot, edge) => {
     render(<DesignWithState initial={LOOPS_AND_RECURSION} />);
 
@@ -475,8 +534,8 @@ describe("ObjectiveDesign", () => {
   });
 
   it.each([
-    ["top", "n1>n2"],
-    ["bottom", "n2>n1"],
+    ["source", "n1>n2"],
+    ["target", "n2>n1"],
   ])(
     "reads a drag from A's %s dot dropped on B's card body as %s",
     (dot, edge) => {
@@ -502,7 +561,7 @@ describe("ObjectiveDesign", () => {
       null,
     ]) {
       pointAt(under);
-      for (const dot of ["top", "bottom"])
+      for (const dot of ["source", "target"])
         fireEvent.click(
           screen.getByRole("button", {
             name: `From n1 ${dot} dot to the pointer`,
@@ -525,7 +584,7 @@ describe("ObjectiveDesign", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: "From n1 bottom dot to n2 dot" })
+      screen.getByRole("button", { name: "From n1 target dot to n2 dot" })
     );
 
     expect(edgesDrawn()).toBe("n2>n1");

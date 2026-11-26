@@ -1,6 +1,9 @@
 import { Handle, Position } from "@xyflow/react";
 import type { ReactNode } from "react";
+import type { GraphDirection } from "@/lib/graphDirection";
 import { Card, CardHeader } from "@/components/ui/card";
+import { GRAPH_HANDLES } from "@/lib/graphDirection";
+import { cn } from "@/lib/utils";
 
 // The walkthrough's GraphNodeData satisfies this as is; the design canvas has
 // no level or duration, so the footer waits for both.
@@ -12,6 +15,15 @@ export type GuideGraphNodeData = {
   isTarget: boolean;
   isHovered: boolean;
   isDimmed: boolean;
+  direction: GraphDirection;
+};
+
+// A pill lying along the side it sits on, pushed half out of the card.
+const DOT_ON_SIDE = {
+  [Position.Top]: "-top-1 h-2 w-8",
+  [Position.Bottom]: "-bottom-1 h-2 w-8",
+  [Position.Left]: "-left-1 h-8 w-2",
+  [Position.Right]: "-right-1 h-8 w-2",
 };
 
 type GuideGraphNodeProps = {
@@ -24,7 +36,7 @@ type GuideGraphNodeProps = {
 
   isRequest?: boolean;
 
-  handles?: { target: Position; source: Position; className: string };
+  handleClassName?: string; // Replaces the pill, as the canvas dot does.
   fixedWidth?: boolean; // Match the canvas column.
   focusOnHover?: boolean; // Canvas glow; other graphs keep the hover tint.
 };
@@ -35,7 +47,7 @@ export function GuideGraphNode({
   leading,
   badge,
   isRequest = false,
-  handles,
+  handleClassName,
   fixedWidth = false,
   focusOnHover = false,
 }: GuideGraphNodeProps) {
@@ -47,7 +59,9 @@ export function GuideGraphNode({
     level,
     isHovered,
     isDimmed,
+    direction,
   } = data;
+  const handles = GRAPH_HANDLES[direction];
 
   // The target inverts, so its dividers and labels ride on the fill instead of
   // the page.
@@ -122,19 +136,25 @@ export function GuideGraphNode({
       {/* After the Card, so the handles paint over it and stay clickable. */}
       <Handle
         type="target"
-        position={handles?.target ?? Position.Bottom}
+        position={handles.target}
         className={
-          handles?.className ??
-          "-bottom-1 h-2 w-8 rounded-full !border-none !bg-primary/40"
+          handleClassName ??
+          cn(
+            DOT_ON_SIDE[handles.target],
+            "rounded-full !border-none !bg-primary/40"
+          )
         }
       />
 
       <Handle
         type="source"
-        position={handles?.source ?? Position.Top}
+        position={handles.source}
         className={
-          handles?.className ??
-          "-top-1 h-2 w-8 rounded-full !border-none !bg-primary/40"
+          handleClassName ??
+          cn(
+            DOT_ON_SIDE[handles.source],
+            "rounded-full !border-none !bg-primary/40"
+          )
         }
       />
     </div>

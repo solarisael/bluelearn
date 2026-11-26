@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { MarkerType, useEdgesState, useNodesState } from "@xyflow/react";
 import type { Edge, Node } from "@xyflow/react";
 import type { Walkthrough } from "@bluelearn/schemas";
+import type { GraphDirection } from "@/lib/graphDirection";
+import { gridPoint } from "@/lib/graphDirection";
 
 type WalkthroughNode = Walkthrough["nodes"][number];
 
@@ -11,7 +13,9 @@ export type GraphNodeData = Omit<WalkthroughNode, "id" | "slug"> & {
   isTarget: boolean;
   isHovered: boolean;
   isDimmed: boolean;
-  centerX: number;
+  direction: GraphDirection;
+  // The card centres here once xyflow has measured it.
+  center: { x: number; y: number };
 };
 
 // Per-node state that changes without moving anything, merged into node data on
@@ -20,15 +24,19 @@ type NodeState = Record<string, unknown>;
 
 const NO_NODE_STATE = (): NodeState => ({});
 
-const LEVEL_SPACING = 350;
+const EDGE_COLOR = "var(--muted-foreground)";
+const DIMMED_EDGE_COLOR = "var(--border)";
 
 type UseGraphLayoutProps = {
   walkthroughData: Walkthrough;
   targetSlug: string;
   hoveredGuide: string | null;
   nodeType: string;
+  direction: GraphDirection;
   nodeWidth: number;
+  // Between neighbouring cards of one level, and between neighbouring levels.
   nodeSpacing: number;
+  levelSpacing: number;
   getNodeState?: (slug: string) => NodeState;
 };
 
@@ -101,8 +109,10 @@ export function useGraphLayout({
   targetSlug,
   hoveredGuide,
   nodeType,
+  direction,
   nodeWidth,
   nodeSpacing,
+  levelSpacing,
   getNodeState = NO_NODE_STATE,
 }: UseGraphLayoutProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
@@ -124,23 +134,23 @@ export function useGraphLayout({
     const levels = Object.keys(grouped)
       .map(Number)
       .sort((a, b) => a - b);
-    const maxLevelIdx = levels.length - 1;
 
     const newNodes: Array<Node> = [];
     levels.forEach((level, levelIdx) => {
       const nodesInLevel = grouped[level];
-      const levelY = (maxLevelIdx - levelIdx) * LEVEL_SPACING;
-
-      const totalWidth = nodesInLevel.length * nodeSpacing;
-      const startX = -totalWidth / 2;
+      const start = -(nodesInLevel.length * nodeSpacing) / 2;
 
       nodesInLevel.forEach((node, nodeIdx) => {
-        const cellCenterX = startX + nodeIdx * nodeSpacing + nodeSpacing / 2;
+        const center = gridPoint(direction, {
+          level: levelIdx * levelSpacing,
+          across: start + nodeIdx * nodeSpacing + nodeSpacing / 2,
+        });
 
         newNodes.push({
           id: node.slug,
           type: nodeType,
-          position: { x: cellCenterX - nodeWidth / 2, y: levelY },
+          // Placeholder until the measure pass below centres the card.
+          position: { x: center.x - nodeWidth / 2, y: center.y },
           data: {
             title: node.title,
             summary: node.summary,
@@ -150,7 +160,8 @@ export function useGraphLayout({
             isTarget: node.slug === targetSlug,
             isHovered: false,
             isDimmed: false,
-            centerX: cellCenterX,
+            direction,
+            center,
           } satisfies GraphNodeData,
         });
       });
@@ -196,13 +207,13 @@ export function useGraphLayout({
             id: JSON.stringify([prereqSlug, node.slug]),
             source: prereqSlug,
             target: node.slug,
-            type: "default",
-            style: { stroke: "#94a3b8", strokeWidth: 2 },
+            type: "step",
+            style: { stroke: EDGE_COLOR, strokeWidth: 2 },
             animated: false,
             zIndex: 0,
             markerEnd: {
               type: MarkerType.ArrowClosed,
-              color: "#94a3b8",
+              color: EDGE_COLOR,
             },
           });
         }
@@ -215,8 +226,10 @@ export function useGraphLayout({
     walkthroughData,
     targetSlug,
     nodeType,
+    direction,
     nodeWidth,
     nodeSpacing,
+    levelSpacing,
     setNodes,
     setEdges,
   ]);
@@ -224,14 +237,10 @@ export function useGraphLayout({
   useEffect(() => {
     setNodes((nds) => {
       const next = nds.map((n) => {
-        const width = n.measured?.width;
-        const { centerX } = n.data as GraphNodeData;
-        if (!width || typeof centerX !== "number") return n;
+        const position = centredPosition(n);
+        if (!position || isAt(n, position)) return n;
 
-        const x = centerX - width / 2;
-        if (Math.abs(n.position.x - x) < 0.5) return n;
-
-        return { ...n, position: { ...n.position, x } };
+        return { ...n, position };
       });
 
       return next.some((n, i) => n !== nds[i]) ? next : nds;
@@ -240,11 +249,8 @@ export function useGraphLayout({
   const isLayoutSettled =
     nodes.length > 0 &&
     nodes.every((n) => {
-      const width = n.measured?.width;
-      const { centerX } = n.data as GraphNodeData;
-      if (!width) return false;
-
-      return Math.abs(n.position.x - (centerX - width / 2)) < 0.5;
+      const position = centredPosition(n);
+      return position !== null && isAt(n, position);
     });
 
   // State: hover highlighting plus whatever getNodeState reports, applied
@@ -293,10 +299,10 @@ export function useGraphLayout({
             hoveredGuide !== null &&
             !(highlighted.has(e.source) && highlighted.has(e.target));
           const strokeColor = isDimmed
-            ? "#94a3b833"
+            ? DIMMED_EDGE_COLOR
             : hoveredGuide
               ? "#3b82f6"
-              : "#94a3b8";
+              : EDGE_COLOR;
           const strokeWidth = hoveredGuide && !isDimmed ? 3 : 2;
           const animated = hoveredGuide !== null && !isDimmed;
 
@@ -329,4 +335,18 @@ export function useGraphLayout({
     setNodes,
     isLayoutSettled,
   };
+}
+
+// Where a measured card's corner goes for the card to centre on its slot; null
+// until xyflow has measured it.
+function centredPosition(n: Node) {
+  const { width, height } = n.measured ?? {};
+  const { center } = n.data as Partial<GraphNodeData>;
+  if (!width || !height || !center) return null;
+
+  return { x: center.x - width / 2, y: center.y - height / 2 };
+}
+
+function isAt(n: Node, { x, y }: { x: number; y: number }) {
+  return Math.abs(n.position.x - x) < 0.5 && Math.abs(n.position.y - y) < 0.5;
 }

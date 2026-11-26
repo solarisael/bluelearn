@@ -51,6 +51,14 @@ vi.mock("../useGraphLayout", () => ({
   }),
 }));
 
+// jsdom has no matchMedia; GuideGraph asks it whether the screen is wide.
+window.matchMedia = () =>
+  ({
+    matches: true,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }) as unknown as MediaQueryList;
+
 const mockWalkthroughData: Walkthrough = {
   nodes: [
     {

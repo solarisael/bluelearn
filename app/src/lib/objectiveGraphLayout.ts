@@ -1,8 +1,12 @@
 import type { ObjectiveGraphData } from "@/types/contributions";
+import type { GraphDirection } from "@/lib/graphDirection";
+import { gridPoint } from "@/lib/graphDirection";
 import { targetNodeIds } from "@/lib/objectiveGraphEdits";
 
 type LayoutOptions = {
+  direction: GraphDirection;
   nodeWidth: number;
+  // Between neighbouring cards of one level, and between neighbouring levels.
   nodeSpacing: number;
   levelSpacing: number;
 };
@@ -12,19 +16,20 @@ type NodePosition = {
   position: { x: number; y: number };
 };
 
-// Left to right inside a row; a target of either type sorts last.
+// In order along a level; a target of either type sorts last.
 const KIND_ORDER = {
   guide: 0,
   guide_request: 1,
   target: 2,
 };
 
-// Prerequisites sit below dependents, matching the node handles (in at the
-// bottom, out at the top): flip both together. The whole graph centres on
-// x = 0, like useGraphLayout.
+// Prerequisites come first, on the left or on top. The last level of every
+// island lines up at 0, so all targets end on one line. Islands stand side by
+// side across the levels, the whole graph centred on 0 there. A card centres
+// on its slot's x and hangs from its slot's y.
 export function layoutObjectiveGraph(
   graph: ObjectiveGraphData,
-  { nodeWidth, nodeSpacing, levelSpacing }: LayoutOptions
+  { direction, nodeWidth, nodeSpacing, levelSpacing }: LayoutOptions
 ): Array<NodePosition> {
   const levelById = longestPathLevels(graph);
   const islands = connectedIslands(graph);
@@ -41,15 +46,15 @@ export function layoutObjectiveGraph(
     return { ids, rowById, rowCount: levels.length };
   });
 
-  // A node with no edge is a target (see targetNodeIds), so it sits on the top row.
+  // A node with no edge is a target (see targetNodeIds), so it sits on the last level.
   const looseIds = graph.nodes
     .filter((n) => !inIsland.has(n.id))
     .map((n) => n.id);
 
   if (looseIds.length > 0) {
-    const top = Math.max(1, ...rowSets.map((s) => s.rowCount)) - 1;
-    const rowById = new Map(looseIds.map((id) => [id, top]));
-    rowSets.push({ ids: looseIds, rowById, rowCount: top + 1 });
+    const last = Math.max(1, ...rowSets.map((s) => s.rowCount)) - 1;
+    const rowById = new Map(looseIds.map((id) => [id, last]));
+    rowSets.push({ ids: looseIds, rowById, rowCount: last + 1 });
   }
 
   // sort is stable, so input order holds within a kind.
@@ -66,34 +71,31 @@ export function layoutObjectiveGraph(
       const row = rowById.get(node.id)!;
       idsByRow.set(row, [...(idsByRow.get(row) ?? []), node.id]);
     }
-    const width =
+    const span =
       Math.max(...[...idsByRow.values()].map((row) => row.length)) *
       nodeSpacing;
-    return { idsByRow, rowCount, width };
+    return { idsByRow, rowCount, span };
   });
 
-  const totalWidth =
-    blocks.reduce((sum, block) => sum + block.width, 0) +
+  const totalSpan =
+    blocks.reduce((sum, block) => sum + block.span, 0) +
     Math.max(0, blocks.length - 1) * nodeSpacing;
-  let blockLeft = -totalWidth / 2;
+  let blockStart = -totalSpan / 2;
 
-  return blocks.flatMap(({ idsByRow, rowCount, width }) => {
-    const centerX = blockLeft + width / 2;
-    blockLeft += width + nodeSpacing;
+  return blocks.flatMap(({ idsByRow, rowCount, span }) => {
+    const blockCenter = blockStart + span / 2;
+    blockStart += span + nodeSpacing;
 
     return [...idsByRow].flatMap(([row, ids]) => {
-      const startX = centerX - (ids.length * nodeSpacing) / 2;
+      const start = blockCenter - (ids.length * nodeSpacing) / 2;
 
       return ids.map((id, index) => {
-        const cellCenterX = startX + index * nodeSpacing + nodeSpacing / 2;
+        const slot = gridPoint(direction, {
+          level: (row - (rowCount - 1)) * levelSpacing,
+          across: start + index * nodeSpacing + nodeSpacing / 2,
+        });
 
-        return {
-          id,
-          position: {
-            x: cellCenterX - nodeWidth / 2,
-            y: (rowCount - 1 - row) * levelSpacing,
-          },
-        };
+        return { id, position: { x: slot.x - nodeWidth / 2, y: slot.y } };
       });
     });
   });
