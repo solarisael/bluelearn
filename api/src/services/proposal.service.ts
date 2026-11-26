@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   guideSummarySchema,
+  MAX_PROPOSED_SUBJECTS,
   type GuideListItem,
   type GuideProposals,
   type GuideProposalsInput,
@@ -8,13 +9,14 @@ import {
 } from "@bluelearn/schemas";
 import type { Database } from "../database.types";
 import type { Bindings } from "../types";
-import { findSimilarGuides } from "./search.service";
+import { findSimilarGuides, SIMILAR_GUIDES } from "./search.service";
 
 type DB = SupabaseClient<Database>;
 type Subject = { id: string; name: string };
 
-const MAX_SUBJECTS = 3;
 const MIN_CARRIERS = 2;
+// A weaker guess is worse than none: the writer learns to ignore the row.
+const MIN_SCORE = 0.25;
 // How much of the body joins the title in the text compared against the
 // published guides.
 const SIMILARITY_BODY_CHARS = 400;
@@ -23,13 +25,17 @@ const SUMMARY_LIMIT = guideSummarySchema.maxLength ?? Infinity;
 // Each similar guide votes for the subjects it carries, weighted 1 / (place
 // + 1). Only subjects carried by two guides or more are proposed. A score is
 // the vote divided by the largest vote possible: the one a subject carried by
-// every guide would get.
+// every guide asked for would get. Fewer guides found mean less certainty, so
+// they do not shrink the divisor.
+const LARGEST_VOTE = Array.from(
+  { length: SIMILAR_GUIDES },
+  (_, place) => 1 / (place + 1)
+).reduce((sum, weight) => sum + weight, 0);
+
 export function voteSubjects(neighbours: Subject[][]): ProposedSubject[] {
   const votes = new Map<string, Subject & { raw: number; carriers: number }>();
-  let largest = 0;
   neighbours.forEach((subjects, place) => {
     const weight = 1 / (place + 1);
-    largest += weight;
     for (const subject of new Map(subjects.map((s) => [s.id, s])).values()) {
       const vote = votes.get(subject.id) ?? { ...subject, raw: 0, carriers: 0 };
       vote.raw += weight;
@@ -39,9 +45,10 @@ export function voteSubjects(neighbours: Subject[][]): ProposedSubject[] {
   });
   return [...votes.values()]
     .filter((vote) => vote.carriers >= MIN_CARRIERS)
-    .sort((a, b) => b.raw - a.raw || a.name.localeCompare(b.name))
-    .slice(0, MAX_SUBJECTS)
-    .map(({ id, name, raw }) => ({ id, name, score: raw / largest }));
+    .map(({ id, name, raw }) => ({ id, name, score: raw / LARGEST_VOTE }))
+    .filter((subject) => subject.score >= MIN_SCORE)
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+    .slice(0, MAX_PROPOSED_SUBJECTS);
 }
 
 // Markdown is read line by line, with only as much of CommonMark/GFM as it
@@ -54,7 +61,13 @@ const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)\s*$/;
 const THEMATIC_BREAK = /^ {0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/;
 const CALLOUT_MARKER = /^ {0,3}:{2,}/;
 const INDENTED_CODE = /^(?: {4}|\t)/;
-const TABLE_DELIMITER = /^ {0,3}\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+// One row of dashes and colons per cell, split by pipes. Every whitespace run
+// has one place to go, so a long one cannot be tried in every split.
+const TABLE_DELIMITER = /^ {0,3}\|?\s*:?-+:?(?:\s*\|\s*:?-+:?)*\s*(?:\|\s*)?$/;
+// Controls and direction overrides would reach the summary unseen. Whitespace
+// controls stay; they become spaces below. The two private-use characters are
+// the placeholders plainText parks text behind.
+const HIDDEN_CHARS = /(?!\s)\p{Cc}|[\u202A-\u202E\u2066-\u2069\uE000\uE001]/gu;
 
 function blocksOf(markdown: string): Block[] {
   const blocks: Block[] = [];
@@ -93,12 +106,12 @@ function blocksOf(markdown: string): Block[] {
     }
   }
   end();
-  return blocks.map(splitTable);
+  return blocks.map(markIndentedCodeAndTables);
 }
 
 // An indented block is code. A table may follow prose lines directly; its
 // header row (the line above the delimiter row) ends the prose.
-function splitTable(block: Block): Block {
+function markIndentedCodeAndTables(block: Block): Block {
   if (block.kind !== "paragraph") return block;
   if (INDENTED_CODE.test(block.lines[0])) return { ...block, kind: "other" };
   const delimiter = block.lines.findIndex(
@@ -125,12 +138,12 @@ function plainText(lines: string[]): string {
   let text = lines
     .map((line) =>
       line
+        .replace(HIDDEN_CHARS, "")
         .replace(/^\s*(?:>\s?)+/, "")
         .replace(/^\s*(?:[-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?/, "")
         .replace(/\\$/, "")
     )
     .join(" ")
-    .replace(/[\uE000\uE001]/g, "")
     .replace(/(?<!`)(`+)(?!`)([^`]+)\1(?!`)/g, (_, _fence, code: string) =>
       keep(code.trim())
     )
@@ -192,7 +205,7 @@ function reasonOf(error: unknown): string {
 
 // Asks for similar guides with the hybrid query, then with keywords only.
 // Each fall is logged with its reason; null when both fail.
-async function similarGuides(env: Bindings, text: string) {
+async function askHybridThenKeyword(env: Bindings, text: string) {
   try {
     const guides = await findSimilarGuides(env, text, "hybrid");
     return { engine: "hybrid" as const, guides };
@@ -236,7 +249,7 @@ async function voteOnPublishedSubjects(supabase: DB, guides: GuideListItem[]) {
 }
 
 // Subjects and a summary for a guide in progress. Never fails on the search
-// engine: a fall shrinks the answer instead (see similarGuides).
+// engine: a fall shrinks the answer instead (see askHybridThenKeyword).
 export async function proposeGuideDetails(
   env: Bindings,
   supabase: DB,
@@ -244,7 +257,7 @@ export async function proposeGuideDetails(
 ): Promise<GuideProposals> {
   const summary = summarize(body);
   const text = similarityText(title, body);
-  const found = text ? await similarGuides(env, text) : null;
+  const found = text ? await askHybridThenKeyword(env, text) : null;
   if (!found) return { subjects: [], summary, engine: "none" };
 
   const subjects = await voteOnPublishedSubjects(supabase, found.guides);

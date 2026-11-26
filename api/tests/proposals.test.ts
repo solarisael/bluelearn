@@ -10,8 +10,10 @@ const B = { id: "b", name: "Beta" };
 const C = { id: "c", name: "Gamma" };
 const D = { id: "d", name: "Delta" };
 
-// With four neighbours the places weigh 12/12, 6/12, 4/12 and 3/12, and the
-// largest vote possible is 25/12, so a score is its places' twelfths over 25.
+// The engine is asked for eight neighbours. In 840ths their places weigh 840,
+// 420, 280, 210, 168, 140, 120 and 105, so the largest vote possible is
+// 2283/840: a score is its places' 840ths over 2283, however few neighbours
+// came back. A score under 0.25 (about 571/2283) is dropped.
 describe("voteSubjects", () => {
   it.each([
     { name: "no neighbours", neighbours: [], expected: [] },
@@ -23,42 +25,62 @@ describe("voteSubjects", () => {
     {
       name: "one subject carried twice",
       neighbours: [[A], [B], [A], []],
-      expected: [{ ...A, score: 16 / 25 }],
+      expected: [{ ...A, score: 1120 / 2283 }],
     },
     {
-      name: "a subject every neighbour carries",
-      neighbours: [[A], [A], [A], [A]],
+      name: "the only two neighbours found, both carrying it",
+      neighbours: [[A], [A]],
+      expected: [{ ...A, score: 1260 / 2283 }],
+    },
+    {
+      name: "a subject all eight neighbours carry",
+      neighbours: Array(8).fill([A]),
       expected: [{ ...A, score: 1 }],
     },
     {
       name: "two carriers near the top before three lower down",
       neighbours: [[A], [A, B], [B], [B]],
       expected: [
-        { ...A, score: 18 / 25 },
-        { ...B, score: 13 / 25 },
+        { ...A, score: 1260 / 2283 },
+        { ...B, score: 910 / 2283 },
       ],
     },
     {
       name: "the best three of four",
       neighbours: [[A, B, C], [A, D], [B, D], [C]],
       expected: [
-        { ...A, score: 18 / 25 },
-        { ...B, score: 16 / 25 },
-        { ...C, score: 15 / 25 },
+        { ...A, score: 1260 / 2283 },
+        { ...B, score: 1120 / 2283 },
+        { ...C, score: 1050 / 2283 },
       ],
     },
     {
       name: "a subject listed twice by one neighbour",
       neighbours: [[A, A], [A], [], []],
-      expected: [{ ...A, score: 18 / 25 }],
+      expected: [{ ...A, score: 1260 / 2283 }],
     },
     {
       name: "equal votes",
       neighbours: [[B, A], [A, B], [], []],
       expected: [
-        { ...A, score: 18 / 25 },
-        { ...B, score: 18 / 25 },
+        { ...A, score: 1260 / 2283 },
+        { ...B, score: 1260 / 2283 },
       ],
+    },
+    {
+      name: "a vote just over the floor",
+      neighbours: [[], [A], [], [], [A]],
+      expected: [{ ...A, score: 588 / 2283 }],
+    },
+    {
+      name: "a vote just under the floor",
+      neighbours: [[], [], [A], [A]],
+      expected: [],
+    },
+    {
+      name: "a weak subject beside a strong one",
+      neighbours: [[A], [A], [], [], [], [], [B], [B]],
+      expected: [{ ...A, score: 1260 / 2283 }],
     },
   ])("$name", ({ neighbours, expected }) => {
     const proposed = voteSubjects(neighbours);
@@ -93,6 +115,11 @@ describe("summarize", () => {
       expected: "Text.",
     },
     {
+      name: "underlined headings passed over",
+      body: "Title\n===\n\nSub\n---\n\nText.",
+      expected: "Text.",
+    },
+    {
       name: "code blocks passed over",
       body: "```js\nconst a = 1;\n\nlet b;\n```\n\n    indented();\n\nText.",
       expected: "Text.",
@@ -116,6 +143,11 @@ describe("summarize", () => {
       name: "prose that runs into a table",
       body: "Intro line.\n| a | b |\n|---|---|\n| 1 | 2 |",
       expected: "Intro line.",
+    },
+    {
+      name: "a table with spaced and aligned delimiters passed over",
+      body: "| a | b |\n| :-- | --: |\n| 1 | 2 |\n\na | b\n--- | :---:\n1 | 2\n\nText.",
+      expected: "Text.",
     },
     {
       name: "images passed over",
@@ -167,8 +199,40 @@ describe("summarize", () => {
       body: "x".repeat(600),
       expected: "x".repeat(500),
     },
+    {
+      name: "control characters gone",
+      body: "Sort\u0000ing\b \u001b[31mred\u001b[0m a\u007fb.",
+      expected: "Sorting [31mred[0m ab.",
+    },
+    {
+      name: "direction overrides and isolates gone",
+      body: "\u202Ereversed\u202C and \u2067isolated\u2069 \u202Atext\u202C.",
+      expected: "reversed and isolated text.",
+    },
+    {
+      name: "tabs, form feeds and carriage returns read as spaces",
+      body: "one\ttwo\fthree\vfour\rfive",
+      expected: "one two three four five",
+    },
   ])("$name", ({ body, expected }) => {
     expect(summarize(body)).toBe(expected);
+  });
+});
+
+// The old table delimiter pattern tried every split of a long space run:
+// about 110 ms on these bodies. Read in one pass they take well under 1 ms.
+describe("summarize on a long run of spaces", () => {
+  const spaces = " ".repeat(20_000);
+  it.each([
+    { body: `a | b\n|${spaces}`, expected: "a | b |" },
+    { body: `a | b\n|-${spaces}x`, expected: "a | b |- x" },
+    { body: `a | b\n-${spaces}|x`, expected: "a | b |x" },
+  ])("$expected", ({ body, expected }) => {
+    const start = performance.now();
+    const summary = summarize(body);
+
+    expect(performance.now() - start).toBeLessThan(50);
+    expect(summary).toBe(expected);
   });
 });
 
@@ -192,6 +256,12 @@ describe("similarityText", () => {
       title: "Cards",
       body: `${"x".repeat(1000)}\n\nlater`,
       expected: `Cards ${"x".repeat(400)}`,
+    },
+    {
+      name: "indented code and tables left out",
+      title: "Cards",
+      body: "Intro.\n\n    indented();\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nMore.",
+      expected: "Cards Intro. More.",
     },
   ])("$name", ({ title, body, expected }) => {
     expect(similarityText(title, body)).toBe(expected);

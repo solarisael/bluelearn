@@ -12,8 +12,7 @@ import { proposeGuideDetails } from "../services/proposal.service";
 
 export const guideProposalsRouter = new Hono<HonoEnv>()
   // Subjects and a summary for a guide in progress, guessed from the
-  // published guides most like its text. Public like /search, with its own
-  // rate-limit bucket.
+  // published guides most like its text.
   .post(
     "/",
     describeRoute({

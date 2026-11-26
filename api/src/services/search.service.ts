@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import type {
   GuideListItem,
   ObjectiveListItem,
+  ProposalEngine,
   SearchQueryInput,
 } from "@bluelearn/schemas";
 import type { Database } from "../database.types";
@@ -24,7 +25,7 @@ type GuideRow = Parameters<typeof buildGuideListItems>[1][number];
 type ObjectiveRow = Parameters<typeof buildObjectiveListItems>[1][number];
 
 // The guide document's vector field; never part of an answer's documents.
-export const GUIDE_EMBEDDING_FIELD = "embedding";
+const GUIDE_EMBEDDING_FIELD = "embedding";
 
 // Indexed guide document, same shape the /guides list endpoint returns.
 export const guidesCollectionSchema = {
@@ -232,7 +233,10 @@ export async function searchCollections(
 }
 
 // How many published guides a text is compared against.
-const SIMILAR_GUIDES = 8;
+export const SIMILAR_GUIDES = 8;
+// How long the engine may take to answer one similar-guides request. A guide
+// in progress is still worth an answer without subjects.
+const SIMILAR_GUIDES_DEADLINE_MS = 1500;
 
 // The published guides most like a text, best first. "hybrid" ranks on the
 // plain fields and the embedding together; "keyword" on the plain fields
@@ -240,40 +244,51 @@ const SIMILAR_GUIDES = 8;
 export async function findSimilarGuides(
   env: Bindings,
   text: string,
-  engine: "hybrid" | "keyword"
+  engine: Exclude<ProposalEngine, "none">
 ): Promise<GuideListItem[]> {
   const { queryBy } = SEARCH_COLLECTIONS[GUIDES_COLLECTION];
-  const res = await typesenseFetch(env, "/multi_search", {
-    method: "POST",
-    body: JSON.stringify({
-      searches: [
-        {
-          collection: GUIDES_COLLECTION,
-          q: text,
-          ...(engine === "hybrid"
-            ? {
-                query_by: `${queryBy},${GUIDE_EMBEDDING_FIELD}`,
-                // Typesense's advice for long hybrid queries: drop no words
-                // to find keyword matches, so a loose match on a few words
-                // cannot outrank the closest vectors.
-                drop_tokens_threshold: 0,
-              }
-            : { query_by: queryBy }),
-          filter_by: "status:=published",
-          exclude_fields: GUIDE_EMBEDDING_FIELD,
-          per_page: SIMILAR_GUIDES,
-        },
-      ],
-    }),
-  });
-  if (!res.ok)
-    throw new Error(`Typesense responded ${res.status}: ${await res.text()}`);
+  const signal = AbortSignal.timeout(SIMILAR_GUIDES_DEADLINE_MS);
+  try {
+    const res = await typesenseFetch(env, "/multi_search", {
+      method: "POST",
+      signal,
+      body: JSON.stringify({
+        searches: [
+          {
+            collection: GUIDES_COLLECTION,
+            q: text,
+            ...(engine === "hybrid"
+              ? {
+                  query_by: `${queryBy},${GUIDE_EMBEDDING_FIELD}`,
+                  // Typesense's advice for long hybrid queries: drop no
+                  // words to find keyword matches, so a loose match on a few
+                  // words cannot outrank the closest vectors.
+                  drop_tokens_threshold: 0,
+                }
+              : { query_by: queryBy }),
+            filter_by: "status:=published",
+            exclude_fields: GUIDE_EMBEDDING_FIELD,
+            per_page: SIMILAR_GUIDES,
+          },
+        ],
+      }),
+    });
+    if (!res.ok)
+      throw new Error(`Typesense responded ${res.status}: ${await res.text()}`);
 
-  const body = (await res.json()) as { results: TypesenseSearchResult[] };
-  const [result] = body.results;
-  if (result.error)
-    throw new Error(`Typesense answered ${result.code}: ${result.error}`);
-  return (result.hits ?? []).map((hit) => hit.document as GuideListItem);
+    const body = (await res.json()) as { results: TypesenseSearchResult[] };
+    const [result] = body.results;
+    if (result.error)
+      throw new Error(`Typesense answered ${result.code}: ${result.error}`);
+    return (result.hits ?? []).map((hit) => hit.document as GuideListItem);
+  } catch (error) {
+    if (signal.aborted)
+      throw new Error(
+        `Typesense timed out after ${SIMILAR_GUIDES_DEADLINE_MS} ms`,
+        { cause: error }
+      );
+    throw error;
+  }
 }
 
 // Upsert the document, or delete by id when doc is null (unpublished).
