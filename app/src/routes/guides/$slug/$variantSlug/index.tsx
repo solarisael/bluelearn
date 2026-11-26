@@ -148,7 +148,12 @@ function RouteComponent() {
             {/* Actions */}
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               {canAuthor && (
-                <Button asChild variant="outline" size="lg" className="btn-outline">
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="btn-outline"
+                >
                   <Link
                     to="/guides/$slug/$variantSlug/edit"
                     params={{ slug, variantSlug }}

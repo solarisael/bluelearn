@@ -38,11 +38,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
-import {
-  Field,
-  FieldDescription,
-  FieldLabel,
-} from "@/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 
 import { EditGuideInfo } from "@/components/contribute/steps/guide/EditGuideInfo";
@@ -166,8 +162,7 @@ function EditGuidePage() {
   // whether there are edits since the last time the draft was saved
   const [isDirty, setIsDirty] = useState(false);
 
-  // must match one of the IDs
-  const [activeStep, setActiveStep] = useState("guide-info");
+  const [activeStep, setActiveStep] = useState<string>(editSteps[0].id);
 
   // set once the revision is submitted; the page then shows its review state
   const [reviewCaseId, setReviewCaseId] = useState<string | null>(null);

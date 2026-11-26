@@ -208,10 +208,20 @@ describe("The guide edit page", () => {
     goToSendStep();
 
     expect(titleField()).toBeNull();
-    expect(changeSummaryField()).not.toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Submit Guide Revision" })
-    ).toBeTruthy();
+
+    const summary = changeSummaryField();
+    expect(summary).not.toBeNull();
+
+    const sendAction = screen.getByRole("button", {
+      name: "Submit Guide Revision",
+    });
+    const preview = screen.getByRole("heading", { name: "Binary search" });
+    expect(sendAction.compareDocumentPosition(summary!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+    expect(summary!.compareDocumentPosition(preview)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
   });
 
   it.each([

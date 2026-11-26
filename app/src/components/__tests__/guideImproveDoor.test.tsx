@@ -57,7 +57,6 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 
 vi.mock("@/lib/authContext", () => ({
   useSuspensionStatus: () => authState.status,
-  useAuth: () => ({ session: null }),
 }));
 
 // Votes, the sidebar and the guide body are not part of the door.
@@ -165,12 +164,24 @@ describe.each(pages)("The $page", ({ route, params, loaderData }) => {
     return screen.getByRole("menu");
   };
 
+  // "hidden" in any form, or a display that changes at a screen size
+  const screenSizeDisplay =
+    /^(?:[^:]+:)*hidden$|^(?:[^:]+:)+(?:block|inline|inline-block|flex|inline-flex|grid|inline-grid|contents|table)$/;
+
   it("offers 'Improve this guide' without a menu, leading to the edit page", () => {
     renderPage("active");
 
     expect(improveDoor()?.getAttribute("href")).toBe(
       "/guides/binary-search/community-take/edit"
     );
+  });
+
+  it("shows the door as an outline button at every screen size", () => {
+    renderPage("active");
+
+    const classes = improveDoor()!.className.split(/\s+/);
+    expect(classes).toContain("btn-outline");
+    expect(classes.filter((name) => screenSizeDisplay.test(name))).toEqual([]);
   });
 
   it("offers no door to a suspended reader", () => {

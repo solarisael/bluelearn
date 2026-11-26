@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 describe("GuideDetails when editing a guide", () => {
-  it("shows the summary but neither the title nor the change summary when base fields are hidden", () => {
+  it("shows the summary but no title when base fields are hidden", () => {
     render(
       <GuideDetails
         type="variant"
@@ -47,7 +47,6 @@ describe("GuideDetails when editing a guide", () => {
 
     expect(screen.getByText("Summary")).toBeTruthy();
     expect(screen.queryByText("Title")).toBeNull();
-    expect(screen.queryByText("Change Summary")).toBeNull();
   });
 
   it.each([true, false])(
