@@ -51,7 +51,9 @@ describe("objectives index", () => {
     render(<ObjectivesIndex />);
 
     expect(
-      screen.getByRole("link", { name: "Create Objective" }).getAttribute("href")
+      screen
+        .getByRole("link", { name: "Create Objective" })
+        .getAttribute("href")
     ).toBe("/contribute?contributionType=objective");
   });
 

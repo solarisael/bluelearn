@@ -119,7 +119,8 @@ const renderContribute = (search: ContributeSearch) => {
 };
 
 const titleField = () => screen.getByLabelText(/^title/i);
-const editorSurface = () => screen.findByRole("textbox", { name: "Guide body" });
+const editorSurface = () =>
+  screen.findByRole("textbox", { name: "Guide body" });
 
 const saveDraft = () =>
   fireEvent.click(
@@ -128,9 +129,7 @@ const saveDraft = () =>
 
 const createdGuide = async () => {
   await waitFor(() =>
-    expect(sent.filter((request) => request.method === "POST")).toHaveLength(
-      1
-    )
+    expect(sent.filter((request) => request.method === "POST")).toHaveLength(1)
   );
 
   const [request] = sent.filter((r) => r.method === "POST");
