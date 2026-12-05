@@ -485,6 +485,254 @@ export type Database = {
           },
         ]
       }
+      learning_preferences: {
+        Row: {
+          history_paused: boolean
+          user_id: string
+        }
+        Insert: {
+          history_paused?: boolean
+          user_id: string
+        }
+        Update: {
+          history_paused?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "learning_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "dashboard_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      learning_reads: {
+        Row: {
+          guide_id: string
+          marked_at: string
+          revision_id: string
+          user_id: string
+        }
+        Insert: {
+          guide_id: string
+          marked_at?: string
+          revision_id: string
+          user_id: string
+        }
+        Update: {
+          guide_id?: string
+          marked_at?: string
+          revision_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "learning_reads_guide_id_fkey"
+            columns: ["guide_id"]
+            isOneToOne: false
+            referencedRelation: "guides"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_reads_guide_id_fkey"
+            columns: ["guide_id"]
+            isOneToOne: false
+            referencedRelation: "published_guides"
+            referencedColumns: ["guide_id"]
+          },
+          {
+            foreignKeyName: "learning_reads_revision_id_fkey"
+            columns: ["revision_id"]
+            isOneToOne: false
+            referencedRelation: "guide_revisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_reads_revision_id_fkey"
+            columns: ["revision_id"]
+            isOneToOne: false
+            referencedRelation: "published_guides"
+            referencedColumns: ["revision_id"]
+          },
+          {
+            foreignKeyName: "learning_reads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "dashboard_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_reads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      learning_visit_receipts: {
+        Row: {
+          event_id: string
+          received_at: string
+          user_id: string
+        }
+        Insert: {
+          event_id: string
+          received_at?: string
+          user_id: string
+        }
+        Update: {
+          event_id?: string
+          received_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "learning_visit_receipts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "dashboard_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_visit_receipts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      learning_visits: {
+        Row: {
+          guide_base_id: string
+          guide_id: string
+          objective_id: string | null
+          objective_revision_id: string | null
+          revision_id: string
+          source: string
+          target_guide_base_id: string | null
+          user_id: string
+          visited_at: string
+        }
+        Insert: {
+          guide_base_id: string
+          guide_id: string
+          objective_id?: string | null
+          objective_revision_id?: string | null
+          revision_id: string
+          source: string
+          target_guide_base_id?: string | null
+          user_id: string
+          visited_at?: string
+        }
+        Update: {
+          guide_base_id?: string
+          guide_id?: string
+          objective_id?: string | null
+          objective_revision_id?: string | null
+          revision_id?: string
+          source?: string
+          target_guide_base_id?: string | null
+          user_id?: string
+          visited_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "learning_visits_guide_base_id_fkey"
+            columns: ["guide_base_id"]
+            isOneToOne: false
+            referencedRelation: "guide_bases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_visits_guide_base_id_fkey"
+            columns: ["guide_base_id"]
+            isOneToOne: false
+            referencedRelation: "published_guides"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_visits_guide_id_fkey"
+            columns: ["guide_id"]
+            isOneToOne: false
+            referencedRelation: "guides"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_visits_guide_id_fkey"
+            columns: ["guide_id"]
+            isOneToOne: false
+            referencedRelation: "published_guides"
+            referencedColumns: ["guide_id"]
+          },
+          {
+            foreignKeyName: "learning_visits_objective_id_fkey"
+            columns: ["objective_id"]
+            isOneToOne: false
+            referencedRelation: "objectives"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_visits_objective_revision_id_fkey"
+            columns: ["objective_revision_id"]
+            isOneToOne: false
+            referencedRelation: "objective_revisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_visits_revision_id_fkey"
+            columns: ["revision_id"]
+            isOneToOne: false
+            referencedRelation: "guide_revisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_visits_revision_id_fkey"
+            columns: ["revision_id"]
+            isOneToOne: false
+            referencedRelation: "published_guides"
+            referencedColumns: ["revision_id"]
+          },
+          {
+            foreignKeyName: "learning_visits_target_guide_base_id_fkey"
+            columns: ["target_guide_base_id"]
+            isOneToOne: false
+            referencedRelation: "guide_bases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_visits_target_guide_base_id_fkey"
+            columns: ["target_guide_base_id"]
+            isOneToOne: false
+            referencedRelation: "published_guides"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_visits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "dashboard_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "learning_visits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       media_assets: {
         Row: {
           created_at: string
@@ -2173,6 +2421,31 @@ export type Database = {
         Returns: Json
       }
       is_active_guide_author: { Args: never; Returns: boolean }
+      expire_learning_history: { Args: never; Returns: undefined }
+      learning_history_state: {
+        Args: {
+          p_action: string
+          p_input?: Json
+          p_limit?: number
+          p_page?: number
+        }
+        Returns: Json
+      }
+      learning_lock_user: { Args: never; Returns: string }
+      learning_preferences_state: { Args: { p_patch?: Json }; Returns: Json }
+      learning_read_state: {
+        Args: {
+          p_guide_id?: string
+          p_guide_ids?: string[]
+          p_read?: boolean
+          p_revision_id?: string
+        }
+        Returns: Json
+      }
+      learning_validate_reader: {
+        Args: { p_guide: string; p_revision: string }
+        Returns: string
+      }
       list_guide_variants_by_score: {
         Args: { p_guide_base_id: string; p_z?: number }
         Returns: {

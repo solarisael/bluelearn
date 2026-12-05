@@ -24,6 +24,11 @@ const items = [
     to: "/settings/notifications",
     icon: Bell,
   },
+  {
+    label: "Learning",
+    to: "/settings/learning",
+    icon: Settings,
+  },
 ];
 
 export const SettingsSidebar = () => {

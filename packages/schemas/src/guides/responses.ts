@@ -28,6 +28,8 @@ export type ContentAccess = z.infer<typeof contentAccessSchema>;
 export const guideSchema = z.object({
   content_access: contentAccessSchema.optional(),
   slug: z.string(),
+  guide_base_id: z.uuid(),
+  revision_id: z.uuid().nullable(),
   variant_id: z.string().nullable(),
   variant_slug: z.string().nullable(),
   title: z.string(),
