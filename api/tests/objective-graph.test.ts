@@ -133,7 +133,11 @@ describe("PATCH /objective-revisions/{id} graph", () => {
       })
     );
     expect(snapshot.drawn_edges).toEqual([
-      { from_node_id: goalNode.id, to_node_id: requestId },
+      {
+        from_node_id: goalNode.id,
+        to_node_id: requestId,
+        objective_only: false,
+      },
     ]);
     expect(snapshot.nodes.map((n) => n.id)).not.toContain(goalClientId);
   });

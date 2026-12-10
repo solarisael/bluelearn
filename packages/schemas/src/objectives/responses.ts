@@ -5,7 +5,11 @@ import {
   subjectTagSchema,
 } from "../subjects/references";
 import { guideReferenceSchema } from "../guides/references";
-import { objectiveRevisionStatusSchema, objectiveStatusSchema } from "./enums";
+import {
+  objectivePlacementStatusSchema,
+  objectiveRevisionStatusSchema,
+  objectiveStatusSchema,
+} from "./enums";
 
 export const objectiveNodeSchema = z.object({
   guide: guideReferenceSchema,
@@ -89,7 +93,12 @@ export const objectiveSnapshotSchema = z.object({
   projected_edges: z.array(objectiveSnapshotEdgeSchema),
   raw_edges: z.array(objectiveSnapshotEdgeSchema),
   drawn_edges: z.array(
-    z.object({ from_node_id: z.string(), to_node_id: z.string() })
+    z.object({
+      from_node_id: z.string(),
+      to_node_id: z.string(),
+      // The API always sends it; older fixtures and caches may not.
+      objective_only: z.boolean().optional(),
+    })
   ),
 });
 
@@ -205,9 +214,52 @@ export const objectiveSlugResponseSchema = z.strictObject({
   slug: z.string(),
 });
 
+// A guide's proposed place in an objective, as the panel and curators see it.
+// is_stale: the objective published past the anchored revision, or already
+// holds the guide, so accepting would only mark it stale.
+const placementGuideSchema = z.object({
+  node_id: z.uuid(),
+  slug: z.string().nullable(),
+  title: z.string().nullable(),
+});
+
+export const objectivePlacementViewSchema = z.object({
+  guide_revision_id: z.uuid(),
+  status: objectivePlacementStatusSchema,
+  is_stale: z.boolean(),
+  objective: z.object({ slug: z.string(), title: z.string().nullable() }),
+  objective_revision_id: z.uuid(),
+  // null: the guide stands on its own in the objective.
+  after: placementGuideSchema.nullable(),
+  before: placementGuideSchema.nullish(),
+  applied_revision_id: z.uuid().nullable(),
+});
+
+export const objectivePlacementListResponseSchema = z.strictObject({
+  placements: z.array(
+    objectivePlacementViewSchema.extend({
+      guide: z.object({
+        slug: z.string().nullable(),
+        title: z.string().nullable(),
+      }),
+    })
+  ),
+});
+
+export const objectivePlacementAcceptResponseSchema = z.strictObject({
+  status: objectivePlacementStatusSchema,
+  revision_id: z.uuid(),
+});
+
 export type ObjectiveRevision = z.infer<typeof objectiveRevisionSchema>;
 export type ObjectiveNode = z.infer<typeof objectiveNodeSchema>;
 export type ObjectiveEdge = z.infer<typeof objectiveEdgeSchema>;
 export type Objective = z.infer<typeof objectiveSchema>;
 export type FeaturedNode = z.infer<typeof featuredNodeSchema>;
 export type ObjectiveListItem = z.infer<typeof objectiveListItemSchema>;
+export type ObjectivePlacementView = z.infer<
+  typeof objectivePlacementViewSchema
+>;
+export type ObjectivePlacementListResponse = z.infer<
+  typeof objectivePlacementListResponseSchema
+>;

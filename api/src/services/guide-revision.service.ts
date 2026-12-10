@@ -11,6 +11,11 @@ import {
   loadRevisionDisclaimers,
   replaceRevisionDisclaimers,
 } from "./disclaimer.service";
+import {
+  checkPlacement,
+  loadRevisionPlacement,
+  replaceRevisionPlacement,
+} from "./placement.service";
 
 type DB = SupabaseClient<Database>;
 
@@ -336,11 +341,13 @@ export async function getRevision(supabase: DB, id: string) {
   if (!data) throw new ServiceError("Revision not found", 404);
   const { revised_from_revision_id, ...revision } = data;
   const subjects = await loadRevisionTags(supabase, id);
-  const [context, revised_from_case_id, disclaimers] = await Promise.all([
-    loadDraftContext(supabase, revision.guide_id),
-    loadRevisedFromCaseId(supabase, revised_from_revision_id),
-    loadRevisionDisclaimers(supabase, id),
-  ]);
+  const [context, revised_from_case_id, disclaimers, objectivePlacement] =
+    await Promise.all([
+      loadDraftContext(supabase, revision.guide_id),
+      loadRevisedFromCaseId(supabase, revised_from_revision_id),
+      loadRevisionDisclaimers(supabase, id),
+      loadRevisionPlacement(supabase, id),
+    ]);
   const {
     knowledge_type,
     is_variant,
@@ -360,6 +367,7 @@ export async function getRevision(supabase: DB, id: string) {
     todos,
     revised_from_case_id,
     disclaimers,
+    objectivePlacement,
   };
 }
 
@@ -393,8 +401,17 @@ export async function updateRevision(
   id: string,
   input: UpdateRevisionInput
 ) {
-  const { tags, prerequisites, newSubjects, requests, disclaimers, ...fields } =
-    input;
+  const {
+    tags,
+    prerequisites,
+    newSubjects,
+    requests,
+    disclaimers,
+    objectivePlacement,
+    ...fields
+  } = input;
+
+  if (objectivePlacement) await checkPlacement(supabase, objectivePlacement);
 
   const patch = {
     ...fields,
@@ -453,6 +470,10 @@ export async function updateRevision(
   // Proposed on the revision; approval copies them onto the guide base.
   if (disclaimers !== undefined) {
     await replaceRevisionDisclaimers(supabase, id, disclaimers);
+  }
+
+  if (objectivePlacement !== undefined) {
+    await replaceRevisionPlacement(supabase, id, objectivePlacement);
   }
 
   const subjects = await loadRevisionTags(supabase, id);

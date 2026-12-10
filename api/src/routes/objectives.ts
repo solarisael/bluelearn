@@ -14,6 +14,8 @@ import {
   objectiveNodeResponseSchema,
   objectiveRevisionDetailResponseSchema,
   objectiveRevisionDiffSchema,
+  objectivePlacementAcceptResponseSchema,
+  objectivePlacementListResponseSchema,
   objectiveRevisionListResponseSchema,
   objectiveSlugResponseSchema,
   paginationSchema,
@@ -45,9 +47,17 @@ import {
   syncObjectiveDocument,
   syncObjectiveForRevision,
 } from "../services/search.service";
+import {
+  acceptPlacement,
+  listPendingPlacements,
+} from "../services/placement.service";
 
 const slugParamSchema = z.object({ slug: z.string() });
 const idParamSchema = z.object({ id: z.uuid() });
+const placementParamSchema = z.object({
+  slug: z.string(),
+  guideRevisionId: z.uuid(),
+});
 const nodeParamSchema = z.object({ id: z.uuid(), baseId: z.uuid() });
 const diffParamSchema = z.object({ id: z.uuid(), otherId: z.uuid() });
 
@@ -234,6 +244,70 @@ export const objectivesRouter = new Hono<HonoEnv>()
         c.req.valid("param").slug
       );
       return c.json({ contributors });
+    }
+  )
+
+  // Curators only. Placements of approved guides waiting for this objective,
+  // as { placements }.
+  .get(
+    "/:slug/placements",
+    describeRoute({
+      tags: ["objectives"],
+      summary: "List guide placements waiting for a curator",
+      security: [{ bearerAuth: [] }],
+      responses: {
+        200: jsonContent(
+          objectivePlacementListResponseSchema,
+          "Pending placements"
+        ),
+        ...errorResponses(401, 403, 404),
+      },
+    }),
+    requireUser,
+    validate("param", slugParamSchema),
+    async (c) => {
+      const placements = await listPendingPlacements(
+        c.get("supabase"),
+        c.get("user").id,
+        c.req.valid("param").slug
+      );
+      return c.json({ placements });
+    }
+  )
+
+  // Curators only. Applies an approved guide's placement as a new published
+  // revision of the objective; 409 once the objective has moved on, which
+  // marks the placement stale.
+  .post(
+    "/:slug/placements/:guideRevisionId/accept",
+    describeRoute({
+      tags: ["objectives"],
+      summary: "Accept a guide placement",
+      security: [{ bearerAuth: [] }],
+      responses: {
+        200: jsonContent(
+          objectivePlacementAcceptResponseSchema,
+          "Applied as a new published revision"
+        ),
+        ...errorResponses(401, 403, 404, 409, 422, 429),
+      },
+    }),
+    requireUser,
+    rateLimitMiddleware({ ...CONTRIBUTION, bucket: "objective-publish" }),
+    validate("param", placementParamSchema),
+    async (c) => {
+      const { slug, guideRevisionId } = c.req.valid("param");
+      const result = await acceptPlacement(
+        c.get("supabase"),
+        c.get("user").id,
+        slug,
+        guideRevisionId
+      );
+      scheduleSearchSync(
+        c,
+        syncObjectiveForRevision(c.env, c.get("supabase"), result.revision_id)
+      );
+      return c.json(result);
     }
   );
 

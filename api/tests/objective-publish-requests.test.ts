@@ -157,6 +157,7 @@ describe("POST /objective-revisions/{id}/publish request nodes", () => {
     expect(snapshot.drawn_edges).toContainEqual({
       from_node_id: requestNodeId,
       to_node_id: goalNode?.id,
+      objective_only: false,
     });
   });
 
@@ -248,7 +249,11 @@ describe("POST /objective-revisions/{id}/rollback request nodes", () => {
     );
     expect(requestNode?.id).not.toBe(requestNodeId);
     expect(snapshot.drawn_edges).toEqual([
-      { from_node_id: requestNode?.id, to_node_id: goalNode?.id },
+      {
+        from_node_id: requestNode?.id,
+        to_node_id: goalNode?.id,
+        objective_only: false,
+      },
     ]);
   });
 });
@@ -429,6 +434,7 @@ describe("published objective prerequisite projection", () => {
       expect(snapshot.drawn_edges).toContainEqual({
         from_node_id: firstId,
         to_node_id: lastId,
+        objective_only: false,
       });
       expect(snapshot.nodes.map((node) => node.guide_base_id)).not.toContain(
         skipped.base.id

@@ -14,6 +14,7 @@ import {
   voteDirectionSchema,
 } from "./enums";
 import { guideReferenceSchema, requestReferenceSchema } from "./references";
+import { objectivePlacementSchema } from "./requests";
 export const guideSchema = z.object({
   slug: z.string(),
   variant_id: z.string().nullable(),
@@ -212,6 +213,7 @@ export const guideRevisionDetailResponseSchema = z.strictObject({
   todos: z.array(z.object({ title: z.string(), summary: z.string() })),
   revised_from_case_id: z.uuid().nullable(),
   disclaimers: z.array(disclaimerSchema),
+  objectivePlacement: objectivePlacementSchema.nullable(),
 });
 
 export const guideRevisionUpdateResponseSchema = z.strictObject({

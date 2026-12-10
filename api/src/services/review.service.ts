@@ -8,6 +8,7 @@ import type { Database } from "../database.types";
 import { ServiceError } from "../lib/service-error";
 import { readingMinutes } from "../lib/reading";
 import { loadUsernames } from "./identity.service";
+import { loadPlacementView } from "./placement.service";
 
 type DB = SupabaseClient<Database>;
 type ReviewOutcome = Database["public"]["Enums"]["review_outcome"];
@@ -524,6 +525,10 @@ export async function getReviewCase(
     throw new ServiceError("Failed to load review case", 500);
   }
 
+  const objectivePlacement = revision
+    ? await loadPlacementView(supabase, revision.id)
+    : null;
+
   const viewerSeat =
     viewerId === null
       ? null
@@ -584,6 +589,7 @@ export async function getReviewCase(
     prerequisites: tagsAndEdges?.prerequisites ?? [],
     todos: tagsAndEdges?.todos ?? [],
     claimed_todos: tagsAndEdges?.claimedTodos ?? [],
+    objective_placement: objectivePlacement,
   };
 }
 

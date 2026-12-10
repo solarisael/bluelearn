@@ -124,7 +124,7 @@ export async function getRevisionSnapshot(
       ? supabase.rpc("project_objective_edges", { p_revision_id: revisionId })
       : frozenQuery;
 
-  const [projected, raw, drawn] = await Promise.all([
+  const [projected, raw, drawn, suppressed] = await Promise.all([
     projectedQuery,
     baseIds.length > 0
       ? supabase
@@ -137,8 +137,9 @@ export async function getRevisionSnapshot(
       : null,
     supabase
       .from("objective_revision_edges")
-      .select("from_node_id, to_node_id")
+      .select("from_node_id, to_node_id, objective_only")
       .eq("revision_id", revisionId),
+    loadSuppressedEdges(supabase, revisionId),
   ]);
 
   if (projected.error) {
@@ -168,7 +169,14 @@ export async function getRevisionSnapshot(
     if (e.from.guide_base_id === null || e.to.guide_base_id === null) return [];
     return [{ from_id: e.from.guide_base_id, to_id: e.to.guide_base_id }];
   });
-  const raw_edges = (raw?.data ?? []).map(toEdge);
+  const raw_edges = (raw?.data ?? [])
+    .filter(
+      (edge) =>
+        !suppressed.has(
+          basePair(edge.from_guide_base_id, edge.to_guide_base_id)
+        )
+    )
+    .map(toEdge);
 
   return {
     nodes,
@@ -743,6 +751,102 @@ async function dropTargetCuration(
   }
 }
 
+const basePair = (from: string, to: string) => `${from}>${to}`;
+
+async function loadSuppressedEdges(supabase: DB, revisionId: string) {
+  const { data, error } = await supabase
+    .from("objective_revision_edge_suppressions")
+    .select("from_guide_base_id, to_guide_base_id")
+    .eq("revision_id", revisionId);
+
+  if (error) {
+    console.error(error);
+    throw new ServiceError("Failed to load revision edges", 500);
+  }
+
+  return new Set(
+    data.map((edge) => basePair(edge.from_guide_base_id, edge.to_guide_base_id))
+  );
+}
+
+// The objective-only mark of each drawn edge, in the order of graph.edges.
+// The mark comes only from the published revision this draft is based on,
+// keyed by guide bases since every revision mints its own node ids. A pair
+// that revision keeps local stays local whatever the canvas sends, so no
+// resave or clone can turn it into a prerequisite on publish.
+async function resolveObjectiveOnlyEdges(
+  supabase: DB,
+  revisionId: string,
+  graph: ObjectiveGraphInput,
+  suppressed: Set<string>
+) {
+  const { data: draft, error: draftError } = await supabase
+    .from("objective_revisions")
+    .select("based_on_revision_id, graph_source_revision_id")
+    .eq("id", revisionId)
+    .maybeSingle();
+
+  if (draftError) {
+    console.error(draftError);
+    throw new ServiceError("Failed to load revision", 500);
+  }
+
+  const inherited = new Set<string>();
+  const sourceRevisionId =
+    draft?.graph_source_revision_id ?? draft?.based_on_revision_id;
+
+  if (sourceRevisionId) {
+    const { data, error } = await supabase
+      .from("objective_revision_edges")
+      .select(
+        `from:objective_revision_nodes!objective_revision_edges_from_is_node(guide_base_id),
+         to:objective_revision_nodes!objective_revision_edges_to_is_node(guide_base_id)`
+      )
+      .eq("revision_id", sourceRevisionId)
+      .eq("objective_only", true);
+
+    if (error) {
+      console.error(error);
+      throw new ServiceError("Failed to load revision edges", 500);
+    }
+    for (const e of data ?? []) {
+      if (e.from.guide_base_id && e.to.guide_base_id) {
+        inherited.add(basePair(e.from.guide_base_id, e.to.guide_base_id));
+      }
+    }
+  }
+
+  const baseByClientId = new Map(
+    graph.nodes.flatMap((n) =>
+      "guide_base_id" in n ? [[n.id, n.guide_base_id] as const] : []
+    )
+  );
+
+  return graph.edges.map((e) => {
+    const from = baseByClientId.get(e.from_node_id);
+    const to = baseByClientId.get(e.to_node_id);
+    const pair =
+      from !== undefined && to !== undefined ? basePair(from, to) : null;
+
+    if (pair !== null && suppressed.has(pair)) {
+      throw new ServiceError(
+        "This objective connection has been replaced by an insertion",
+        400
+      );
+    }
+
+    const isInherited = pair !== null && inherited.has(pair);
+
+    if (e.objective_only && !isInherited) {
+      throw new ServiceError(
+        "Only an edge the published objective keeps to itself can be objective-only",
+        400
+      );
+    }
+    return isInherited;
+  });
+}
+
 // enough: no transaction, like syncDraftCuration. A failed write leaves the
 // save half done until the next canvas save repairs it. The way up is one RPC.
 export async function syncDraftGraph(
@@ -772,6 +876,14 @@ export async function syncDraftGraph(
   if (selfLoop) {
     throw new ServiceError("A node cannot be its own prerequisite", 400);
   }
+
+  const suppressed = await loadSuppressedEdges(supabase, revisionId);
+  const objectiveOnly = await resolveObjectiveOnlyEdges(
+    supabase,
+    revisionId,
+    graph,
+    suppressed
+  );
 
   const guideNodes = graph.nodes.filter((n) => "guide_base_id" in n);
   const requestNodes = graph.nodes.filter((n) => "title" in n);
@@ -864,11 +976,17 @@ export async function syncDraftGraph(
     ])
   );
   const kept = new Set(storedIdByClientId.values());
-  const drawn = graph.edges.map((e) => ({
+  const drawn = graph.edges.map((e, i) => ({
     from_node_id: storedIdByClientId.get(e.from_node_id) as string,
     to_node_id: storedIdByClientId.get(e.to_node_id) as string,
+    objective_only: objectiveOnly[i],
   }));
-  const guideEdges = await loadGuideEdges(supabase, [...storedIdByBase.keys()]);
+  const guideEdges = (
+    await loadGuideEdges(supabase, [...storedIdByBase.keys()])
+  ).filter(
+    (edge) =>
+      !suppressed.has(basePair(edge.from_guide_base_id, edge.to_guide_base_id))
+  );
 
   // The canvas may not hold every prerequisite of its targets (a draft seeded
   // before the graph owned membership), so don't let it delete them.

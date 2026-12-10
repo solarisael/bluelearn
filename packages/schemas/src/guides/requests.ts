@@ -39,6 +39,17 @@ export const requestSchema = z.object({
     .max(500, "Summary must be 500 characters or less"),
 });
 
+// Where a new guide asks to stand in one objective, read against the
+// objective's published revision. afterNodeId names a guide node of that
+// revision; null means the guide stands on its own. Nothing changes in the
+// objective until a curator accepts the placement after the guide's review.
+export const objectivePlacementSchema = z.object({
+  objectiveSlug: z.string().trim().min(1),
+  revisionId: z.uuid(),
+  afterNodeId: z.uuid().nullable(),
+  beforeNodeId: z.uuid().nullish(),
+});
+
 export const createGuideSchema = z
   .object({
     knowledge_type: knowledgeTypeSchema.default("theoretical"),
@@ -54,6 +65,8 @@ export const createGuideSchema = z
     todoPrereqs: z.array(requestSchema).optional(),
     todoClaims: z.array(z.uuid()).optional(),
     disclaimers: z.array(disclaimerSchema).default([]),
+    // Omitted or null leaves the guide outside every objective.
+    objectivePlacement: objectivePlacementSchema.nullish(),
   })
   .transform(({ todoPrereqs, todoClaims, ...guide }) => ({
     ...guide,
@@ -83,6 +96,8 @@ export const updateRevisionSchema = revisionContentSchema
     requests: z.array(requestSchema),
     todoPrereqs: z.array(requestSchema),
     disclaimers: z.array(disclaimerSchema),
+    // null clears the placement.
+    objectivePlacement: objectivePlacementSchema.nullable(),
   })
   .partial()
   .transform(({ todoPrereqs, ...revision }) => ({
@@ -111,6 +126,7 @@ export const rollbackRevisionSchema = z.object({
   revision_id: z.uuid(),
 });
 
+export type ObjectivePlacementInput = z.infer<typeof objectivePlacementSchema>;
 export type RequestInput = z.infer<typeof requestSchema>;
 export type CreateGuideInput = z.infer<typeof createGuideSchema>;
 export type CreateVariantInput = z.infer<typeof createVariantSchema>;

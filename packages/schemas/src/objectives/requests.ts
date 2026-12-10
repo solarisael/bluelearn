@@ -42,9 +42,13 @@ export const objectiveGraphNodeSchema = z.union([
   objectiveGraphRequestNodeSchema,
 ]);
 
+// objective_only marks an edge that orders guides inside this objective and
+// never becomes a prerequisite. The server keeps the mark the published
+// revision gives the pair; sending true for any other pair is refused.
 export const objectiveGraphEdgeSchema = z.object({
   from_node_id: z.uuid(),
   to_node_id: z.uuid(),
+  objective_only: z.boolean().optional(),
 });
 
 export const objectiveGraphSchema = z.object({

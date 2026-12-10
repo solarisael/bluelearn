@@ -7,6 +7,7 @@ import {
   reviewSeatStatusSchema,
 } from "./enums";
 import { disclaimerSchema } from "../guides/enums";
+import { objectivePlacementViewSchema } from "../objectives/responses";
 
 export const reviewCaseListItemSchema = z.object({
   id: z.string(),
@@ -107,6 +108,8 @@ export const reviewCaseDetailResponseSchema = z.strictObject({
         .nullable(),
     })
   ),
+  // The place in an objective the guide asks for, applied only by a curator.
+  objective_placement: objectivePlacementViewSchema.nullable(),
 });
 
 export const reviewQueueResponseSchema = z.strictObject({

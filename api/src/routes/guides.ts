@@ -589,6 +589,7 @@ export const guideRevisionsRouter = new Hono<HonoEnv>()
         todos,
         revised_from_case_id,
         disclaimers,
+        objectivePlacement,
       } = await getRevision(c.get("supabase"), c.req.valid("param").id);
       return c.json({
         revision,
@@ -601,6 +602,7 @@ export const guideRevisionsRouter = new Hono<HonoEnv>()
         todos,
         revised_from_case_id,
         disclaimers,
+        objectivePlacement,
       });
     }
   )

@@ -24,6 +24,7 @@ import {
   loadDisclaimers,
   replaceRevisionDisclaimers,
 } from "./disclaimer.service";
+import { checkPlacement, replaceRevisionPlacement } from "./placement.service";
 
 type DB = SupabaseClient<Database>;
 
@@ -217,7 +218,10 @@ export async function createGuide(
     requests,
     requestClaims,
     disclaimers,
+    objectivePlacement,
   } = input;
+
+  if (objectivePlacement) await checkPlacement(supabase, objectivePlacement);
 
   const { data: revision_id, error } = await supabase.rpc("create_guide", {
     p_title: title ?? undefined,
@@ -241,6 +245,10 @@ export async function createGuide(
   // Proposed on the draft; approval copies them onto the new guide base.
   if (disclaimers.length > 0) {
     await replaceRevisionDisclaimers(supabase, revision_id, disclaimers);
+  }
+
+  if (objectivePlacement) {
+    await replaceRevisionPlacement(supabase, revision_id, objectivePlacement);
   }
 
   if (requestClaims.length > 0) {
