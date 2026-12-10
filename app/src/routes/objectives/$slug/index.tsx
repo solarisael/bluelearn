@@ -20,13 +20,14 @@ import {
 } from "@/lib/objectiveSnapshot";
 import { defaultTargetId } from "@/lib/objectiveGraph";
 import { getObjective } from "@/lib/api/objectives";
-import { getMyIdentity } from "@/lib/api/identity";
+import { useAuth } from "@/lib/authContext";
 import { listGuides } from "@/lib/api/guides";
 import { buildPageMeta } from "@/lib/seo";
 
 import ObjectiveFlow from "@/components/objective/ObjectiveFlow";
 import { ObjectiveActions } from "@/components/objective/ObjectiveActions";
 import { ObjectiveHeader } from "@/components/objective/ObjectiveHeader";
+import { PendingPlacements } from "@/components/objective/PendingPlacements";
 import {
   ObjectiveGraph,
   useObjectiveSelection,
@@ -38,12 +39,11 @@ export const Route = createFileRoute("/objectives/$slug/")({
   // moves around it; that alone must not refetch the objective.
   shouldReload: ({ cause }) => cause !== "stay",
   loader: async ({ params: { slug }, abortController }) => {
-    const [objective, guides, identity] = await Promise.all([
+    const [objective, guides] = await Promise.all([
       getObjective(slug, { signal: abortController.signal }),
       listGuides({ signal: abortController.signal }),
-      getMyIdentity({ signal: abortController.signal }).catch(() => null),
     ]);
-    return { ...objective, guides, identity };
+    return { ...objective, guides };
   },
   head: ({ loaderData }) => {
     if (!loaderData) return { meta: [] };
@@ -178,8 +178,9 @@ function PathPage() {
 
 function ObjectivePage() {
   const { slug } = Route.useParams();
-  const { objective, snapshot, guides, identity } = Route.useLoaderData();
-  const isCurator = identity?.roles.includes("curator") ?? false;
+  const { objective, snapshot, guides } = Route.useLoaderData();
+  const { roles } = useAuth();
+  const isCurator = roles.includes("curator");
 
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -287,6 +288,7 @@ function ObjectivePage() {
         </>
       }
     >
+      {isCurator && <PendingPlacements slug={slug} />}
       {targets.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           This objective has no sub-objectives yet.

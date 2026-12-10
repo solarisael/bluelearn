@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 
 import type { ReaderGuide } from "@/components/GuideReader";
 import type { RevisionDiffData } from "@/components/RevisionDiff";
@@ -13,8 +13,11 @@ import { cn } from "@/lib/utils";
 
 import "katex/dist/katex.min.css";
 import { ReviewSidebar } from "@/components/sidebar/ReviewSidebar";
+import { PlacementDescription } from "@/components/objective/PlacementDescription";
 
 export const Route = createFileRoute("/review/$caseId")({
+  // A panelist's browser session is needed to open a pending case by URL.
+  ssr: false,
   loader: async ({ params, abortController }) => {
     try {
       return await getReviewCase(params.caseId, {
@@ -57,6 +60,7 @@ function RouteComponent() {
   const revisionData = Route.useLoaderData();
 
   const revision = revisionData.revision;
+  const placement = revisionData.objective_placement;
 
   // Only an edit has something to be compared against. A creation is the first
   // version of its guide, so there is no live revision to diff against.
@@ -120,6 +124,34 @@ function RouteComponent() {
 
         {/* MAIN */}
         <main className="min-w-0 px-4 pt-8 pb-6 md:px-10 lg:px-16">
+          {placement && (
+            <aside
+              className="mb-4 space-y-1 rounded-md border p-3 text-sm"
+              aria-label="Proposed objective placement"
+            >
+              <strong>
+                Proposed placement in{" "}
+                <Link
+                  className="underline"
+                  to="/objectives/$slug"
+                  params={{ slug: placement.objective.slug }}
+                >
+                  {placement.objective.title ?? placement.objective.slug}
+                </Link>
+              </strong>
+              <PlacementDescription
+                title={revision?.title ?? "This guide"}
+                placement={placement}
+              />
+              <p className="text-muted-foreground">
+                {placement.status === "accepted"
+                  ? "Accepted by a curator."
+                  : placement.is_stale || placement.status === "stale"
+                    ? "This placement is out of date."
+                    : "A curator decides on this placement after guide approval."}
+              </p>
+            </aside>
+          )}
           {isEdit && revision && (
             <div className="mb-6 inline-flex gap-1 border-b">
               {(["guide", "changes"] as const).map((tab) => (
