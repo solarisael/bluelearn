@@ -16,6 +16,8 @@ export type GuideGraphNodeData = {
   isHovered: boolean;
   isDimmed: boolean;
   direction: GraphDirection;
+  // Long enough along the port side for each arrow to keep its own port.
+  faceLength?: number;
 };
 
 // A pill lying along the side it sits on, pushed half out of the card.
@@ -38,6 +40,7 @@ type GuideGraphNodeProps = {
 
   handleClassName?: string; // Replaces the pill, as the canvas dot does.
   fixedWidth?: boolean; // Match the canvas column.
+  compact?: boolean;
   focusOnHover?: boolean; // Canvas glow; other graphs keep the hover tint.
 };
 
@@ -49,6 +52,7 @@ export function GuideGraphNode({
   isRequest = false,
   handleClassName,
   fixedWidth = false,
+  compact = false,
   focusOnHover = false,
 }: GuideGraphNodeProps) {
   const {
@@ -60,8 +64,13 @@ export function GuideGraphNode({
     isHovered,
     isDimmed,
     direction,
+    faceLength,
   } = data;
   const handles = GRAPH_HANDLES[direction];
+  const faceSize =
+    direction === "horizontal"
+      ? { minHeight: faceLength }
+      : { minWidth: faceLength };
 
   // The target inverts, so its dividers and labels ride on the fill instead of
   // the page.
@@ -74,10 +83,15 @@ export function GuideGraphNode({
   let border = isSelected ? "border-brand-bright-blue" : "border-foreground";
   if (isRequest) border = "border-dashed border-foreground/60";
 
-  const width = fixedWidth ? "w-[260px]" : "w-max min-w-[260px]";
+  const width = compact
+    ? "w-40"
+    : fixedWidth
+      ? "w-[260px]"
+      : "w-max min-w-[260px]";
   // The canvas stacks cards a fixed distance apart, so a long title or request
   // summary is clamped rather than grown into the next card.
-  const titleWrap = fixedWidth ? "line-clamp-2" : "whitespace-nowrap";
+  const titleWrap =
+    fixedWidth || compact ? "line-clamp-2" : "whitespace-nowrap";
   const glow =
     focusOnHover && isHovered
       ? "ring-2 ring-brand-bright-blue shadow-[0_0_16px_0] shadow-brand-bright-blue/40"
@@ -90,7 +104,8 @@ export function GuideGraphNode({
       }`}
     >
       <Card
-        className={`group relative gap-0 rounded-md border py-0 ring-0 transition-colors ${
+        style={faceSize}
+        className={`group relative justify-between gap-0 rounded-md border py-0 ring-0 transition-colors ${
           isTarget
             ? isHovered
               ? "bg-brand-dark-navy/90 text-white"
@@ -100,13 +115,24 @@ export function GuideGraphNode({
               : "bg-background"
         } ${border} ${glow}`}
       >
-        <CardHeader className="[container-type:normal] gap-1 py-3.5">
+        <CardHeader
+          className={cn(
+            "[container-type:normal] gap-1",
+            compact ? "px-2 py-1.5" : "py-3.5"
+          )}
+        >
           <div className="flex items-start gap-3">
             {leading}
             <div>
-              <p className={`mono-micro ${label}`}>{kind}</p>
+              <p className={compact ? "sr-only" : `mono-micro ${label}`}>
+                {kind}
+              </p>
               <h3
-                className={`text-lg font-semibold tracking-tight ${titleWrap}`}
+                className={cn(
+                  "font-semibold tracking-tight",
+                  compact ? "text-base leading-tight" : "text-lg",
+                  titleWrap
+                )}
               >
                 {title}
               </h3>
