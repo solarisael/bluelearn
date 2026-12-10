@@ -206,6 +206,7 @@ export function buildDraftObjectiveSnapshot(
     drawn_edges: objective.graph.edges.map((edge) => ({
       from_node_id: edge.source,
       to_node_id: edge.target,
+      ...(edge.objectiveOnly ? { objective_only: true } : {}),
     })),
   };
 }

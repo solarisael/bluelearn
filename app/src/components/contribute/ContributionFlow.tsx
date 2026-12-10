@@ -175,6 +175,7 @@ const objectiveGraphFromSnapshot = (
     id: drawnEdgeId(e.from_node_id, e.to_node_id),
     source: e.from_node_id,
     target: e.to_node_id,
+    ...(e.objective_only ? { objectiveOnly: true } : {}),
   }));
   const drawnIds = new Set(drawnEdges.map((e) => e.id));
 
@@ -711,6 +712,7 @@ function Inner({
             newSubjects: pending,
             prereqs: data.prerequisites,
             requests: data.todos,
+            objectivePlacement: data.objectivePlacement,
             disclaimers: data.disclaimers,
           };
 
@@ -729,6 +731,7 @@ function Inner({
               newSubjects: gData.newSubjects,
               prereqs: gData.prereqs,
               requests: gData.requests,
+              objectivePlacement: gData.objectivePlacement,
               disclaimers: gData.disclaimers,
             },
             gData.localDraftId,
@@ -806,7 +809,10 @@ function Inner({
 
     listGuides(opts)
       .then(setGuideOptions)
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted)
+          toast.error("Could not load the guide catalog.");
+      });
 
     return () => controller.abort();
   }, []);
@@ -898,6 +904,7 @@ function Inner({
       prerequisites: guide.prereqs,
       newSubjects: unsavedSubjects(guide.newSubjects),
       requests: guide.requests,
+      objectivePlacement: guide.objectivePlacement,
       disclaimers: guide.disclaimers,
     };
   };

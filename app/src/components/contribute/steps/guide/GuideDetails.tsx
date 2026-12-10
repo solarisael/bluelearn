@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { useState } from "react";
+import { GuideSummary } from "./GuideSummary";
 import type {
   ContributionType,
   GuideContribution,
@@ -57,6 +58,7 @@ type PropTypes = {
    * They are only editable while creating/editing the base guide
    */
   showBaseFields?: boolean;
+  showSummary?: boolean;
 
   // Fields a send stopped on; each is marked until it is filled.
   invalidFields?: ReadonlySet<RequiredGuideField>;
@@ -80,6 +82,7 @@ export const GuideDetails = ({
   subjects,
   guides,
   showBaseFields = true,
+  showSummary = true,
   invalidFields,
   sources,
 }: PropTypes) => {
@@ -248,47 +251,14 @@ export const GuideDetails = ({
           )}
         </div>
 
-        <Field className="space-y-2">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <FieldLabel
-                htmlFor="summary"
-                required
-                className="font-mono text-[14px] tracking-[0.08em] uppercase"
-              >
-                Summary
-              </FieldLabel>
-
-              {summarySuggested && <SuggestedBadge id="summary-suggested" />}
-            </div>
-
-            <FieldDescription className="text-xs">
-              Briefly describe what the reader will learn from this guide.
-            </FieldDescription>
-          </div>
-
-          <textarea
-            id="summary"
-            className="h-32 w-full min-w-0 resize-none rounded-md border border-input bg-input/20 p-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 md:text-xs/relaxed dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40"
-            rows={4}
-            placeholder="Write a summary for your guide."
-            required
-            aria-invalid={summaryInvalid || undefined}
-            aria-describedby={
-              summaryInvalid
-                ? "summary-error"
-                : summarySuggested
-                  ? "summary-suggested"
-                  : undefined
-            }
+        {showSummary && (
+          <GuideSummary
             value={guideContData.summary}
-            onChange={(e) => onGuideChange({ summary: e.target.value })}
+            onChange={(summary) => onGuideChange({ summary })}
+            invalid={summaryInvalid}
+            suggested={summarySuggested}
           />
-
-          {summaryInvalid && (
-            <FieldError id="summary-error">Add a summary.</FieldError>
-          )}
-        </Field>
+        )}
 
         {showBaseFields && (
           <>

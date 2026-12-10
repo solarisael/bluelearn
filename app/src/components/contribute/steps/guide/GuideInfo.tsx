@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
+import { GuidePlacement } from "./GuidePlacement";
+import { GuideSummary } from "./GuideSummary";
+import type { GuideListItem } from "@bluelearn/schemas";
 import type { ContributionType } from "@/types/contributions";
 import type { CheckedGuide, RequiredGuideField } from "@/lib/guideCheck";
 
@@ -15,12 +18,6 @@ import { FieldError } from "@/components/ui/field";
 type SubjectOption = {
   id: string;
   name: string;
-};
-
-type GuideOption = {
-  slug: string | null;
-  title: string | null;
-  summary: string | null;
 };
 
 /**
@@ -44,7 +41,7 @@ type PropTypes = {
   guides: Array<GuideWithId>;
 
   subjects: Array<SubjectOption>;
-  guideOptions: Array<GuideOption>;
+  guideOptions: Array<GuideListItem>;
 
   activeGuideId: string;
 
@@ -74,14 +71,11 @@ const missingWriting = (invalidFields?: ReadonlySet<RequiredGuideField>) => {
   if (title && body) return "This guide has no title or text yet.";
   if (title) return "This guide has no title yet.";
   if (body) return "This guide has no text yet.";
+  if (invalidFields?.has("summary")) return "This guide has no summary yet.";
 
   return null;
 };
 
-/**
- * the two steps of the guide road: Write (title and body), then Check (every
- * other field, and the send). The guide rail stays beside both.
- */
 export const GuideInfo = ({
   Stepper,
   type,
@@ -166,6 +160,22 @@ export const GuideInfo = ({
               canClaim={guideContData.revisionId === null}
             />
 
+            <details
+              open={Boolean(
+                guideContData.summary || invalidFields?.has("summary")
+              )}
+            >
+              <summary className="cursor-pointer text-sm text-muted-foreground">
+                {guideContData.summary ? "Guide summary" : "Add a summary"}
+              </summary>
+              <GuideSummary
+                value={guideContData.summary}
+                onChange={(summary) => onGuideChange({ summary })}
+                invalid={invalidFields?.has("summary")}
+                suggested={guideContData.sources?.summary === "proposal"}
+              />
+            </details>
+
             <Content
               body={body}
               onBodyChange={onBodyChange}
@@ -217,16 +227,34 @@ export const GuideInfo = ({
               </FieldError>
             )}
 
-            <GuideDetails
-              type={type}
-              guideContData={guideContData}
-              onGuideChange={onGuideChange}
-              subjects={subjects}
-              guides={guideOptions}
-              onSaveDraft={onSaveDraft}
-              invalidFields={invalidFields}
-              sources={guideContData.sources}
+            <GuidePlacement
+              key={activeGuideId}
+              guide={guideContData}
+              corpus={guideOptions}
+              onChange={(objectivePlacement) =>
+                onGuideChange({ objectivePlacement })
+              }
+              onPrereqsChange={(prereqs) => onGuideChange({ prereqs })}
             />
+            <details
+              className="mt-6"
+              open={invalidFields?.has("subjects") || undefined}
+            >
+              <summary className="cursor-pointer text-sm text-muted-foreground">
+                More guide details
+              </summary>
+              <GuideDetails
+                type={type}
+                guideContData={guideContData}
+                onGuideChange={onGuideChange}
+                subjects={subjects}
+                guides={guideOptions}
+                onSaveDraft={onSaveDraft}
+                invalidFields={invalidFields}
+                sources={guideContData.sources}
+                showSummary={false}
+              />
+            </details>
           </div>
         </div>
       </Stepper.Content>

@@ -309,23 +309,26 @@ describe("Contribute opens on the Write step", () => {
     await waitFor(() => expect(document.activeElement).toBe(editor));
   });
 
-  it("keeps every other field on Check, with no title there", async () => {
+  it("moves to Check without an editing control for the title or summary", async () => {
     renderContribute({});
     fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
 
-    expect(
-      await screen.findByPlaceholderText("Write a summary for your guide.")
-    ).toBeTruthy();
+    const disclosure = await screen.findByText("More guide details");
+    expect(disclosure.closest("details")?.open).toBe(false);
+    fireEvent.click(disclosure);
+    expect(disclosure.closest("details")?.open).toBe(true);
+
     expect(screen.getByText("Existing Subjects")).toBeTruthy();
     expect(screen.getByText("Read first")).toBeTruthy();
     expect(screen.getByText("Missing Guides")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Practical" })).toBeTruthy();
     expect(screen.getByText("Disclaimers")).toBeTruthy();
     expect(screen.queryByLabelText(/^title/i)).toBeNull();
+    expect(screen.queryByLabelText("Summary")).toBeNull();
     expect(screen.getByText("Step 2 of 2")).toBeTruthy();
   });
 
-  it("holds the title, the editor, the title matches and the rail, and nothing else", async () => {
+  it("offers an optional summary alongside the title matches and editor", async () => {
     titleMatches = {
       guides: [],
       requests: [
@@ -346,21 +349,20 @@ describe("Contribute opens on the Write step", () => {
     const step = within(screen.getByRole("complementary").parentElement!);
     const editor = await editorSurface();
 
-    expect(step.getAllByRole("textbox")).toEqual([titleField(), editor]);
+    expect(step.getByRole("textbox", { name: "Guide body" })).toBe(editor);
     expect(
-      step
-        .getAllByRole("button")
-        .map(
-          (button) => button.getAttribute("aria-label") ?? button.textContent
-        )
-    ).toEqual([
-      "Add guide draft",
-      "Delete guide",
-      "Collapse sidebar",
-      "1Loop invariants",
-      "Write it for them",
-    ]);
-    expect(step.queryByText("Summary")).toBeNull();
+      step.getByRole("button", { name: "Write it for them" })
+    ).toBeTruthy();
+    expect(step.getByRole("button", { name: "Add guide draft" })).toBeTruthy();
+
+    const disclosure = step.getByText("Add a summary");
+    expect(disclosure.closest("details")?.open).toBe(false);
+    fireEvent.click(disclosure);
+    expect(disclosure.closest("details")?.open).toBe(true);
+    const summary = step.getByLabelText<HTMLTextAreaElement>("Summary");
+    expect(summary).toBeInstanceOf(HTMLTextAreaElement);
+    expect(summary.placeholder).toBe("Write a summary for your guide.");
+    expect(summary.required).toBe(false);
     expect(step.queryByText("Existing Subjects")).toBeNull();
     expect(step.queryByText("Disclaimers")).toBeNull();
   });
@@ -385,7 +387,7 @@ describe("Contribute opens on the Write step", () => {
     ).toBeNull();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
-    await screen.findByPlaceholderText("Write a summary for your guide.");
+    await screen.findByText("More guide details");
     expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Add guide draft" })
@@ -401,7 +403,7 @@ describe("Contribute opens on the Write step", () => {
     expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
-    await screen.findByPlaceholderText("Write a summary for your guide.");
+    await screen.findByText("More guide details");
     expect(
       screen.getByRole("button", { name: "Add guide draft" })
     ).toBeTruthy();
@@ -421,13 +423,13 @@ describe("A request card", () => {
     const editor = await editorSurface();
     await waitFor(() => expect(document.activeElement).toBe(editor));
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
-    const summary = await screen.findByPlaceholderText(
-      "Write a summary for your guide."
-    );
+    const summary = screen.getByLabelText("Summary");
+    expect(summary.closest("details")?.open).toBe(true);
     expect((summary as HTMLTextAreaElement).value).toBe(
       "Reason about each iteration."
     );
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
 
     saveDraft();
 

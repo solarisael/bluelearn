@@ -487,10 +487,15 @@ function toFlowEdges(graph: ObjectiveGraphData): Array<Edge> {
     source: edge.source,
     target: edge.target,
     type: "step",
-    style: { stroke: EDGE_COLOR, strokeWidth: 2 },
+    style: {
+      stroke: EDGE_COLOR,
+      strokeWidth: 2,
+      strokeDasharray: edge.objectiveOnly ? "5 3" : undefined,
+    },
+    label: edge.objectiveOnly ? "This objective only" : undefined,
     interactionWidth: 24,
     deletable: isDrawnEdge(edge),
-    reconnectable: isDrawnEdge(edge),
+    reconnectable: isDrawnEdge(edge) && !edge.objectiveOnly,
     markerEnd: { type: MarkerType.ArrowClosed, color: EDGE_COLOR },
   }));
 }

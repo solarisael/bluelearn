@@ -32,6 +32,30 @@ export async function getObjective(
   return res.json();
 }
 
+export async function listObjectivePlacements(
+  slug: string,
+  { signal }: FetchOptions = {}
+) {
+  const res = await objectives[":slug"].placements.$get(
+    { param: { slug } },
+    { init: { signal } }
+  );
+  if (!res.ok) return assertOk(res) as Promise<never>;
+  return res.json();
+}
+
+export async function acceptObjectivePlacement(
+  slug: string,
+  guideRevisionId: string
+) {
+  const res = await objectives[":slug"].placements[
+    ":guideRevisionId"
+  ].accept.$post({
+    param: { slug, guideRevisionId },
+  });
+  await assertOk(res);
+}
+
 export async function listObjectiveRevisions(
   slug: string,
   { page = 1, limit = 20 }: { page?: number; limit?: number } = {},

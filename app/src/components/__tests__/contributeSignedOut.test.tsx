@@ -537,6 +537,7 @@ describe("Submit with no session", () => {
         body: {
           title: "Door trip guide",
           body: "Words written before an account.",
+          summary: "What a reader learns.",
         },
       },
       { path: "/guide-revisions/door-revision/submit", signedIn: true },
@@ -591,10 +592,15 @@ describe("Submit with no session", () => {
 });
 
 describe("Proposals through the sign-in trip", () => {
-  const suggested = () =>
-    screen
-      .queryAllByText("Suggested")
-      .map((badge) => badge.parentElement?.textContent.replace("*", ""));
+  const backToWriting = () =>
+    fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]);
+
+  const removeAlgorithmsButton = async () => {
+    const disclosure = await screen.findByText("More guide details");
+    if (!disclosure.closest("details")?.open) fireEvent.click(disclosure);
+
+    return screen.findByRole("button", { name: "Remove Algorithms" });
+  };
 
   const submitAndSignIn = async (router: ReturnType<typeof openSite>) => {
     await submitForReview();
@@ -617,21 +623,24 @@ describe("Proposals through the sign-in trip", () => {
       target: { value: "A paragraph written before any account." },
     });
     fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
-    await screen.findByRole("button", { name: "Remove Algorithms" });
-    expect(suggested()).toEqual(["SubjectsSuggested", "SummarySuggested"]);
+    await removeAlgorithmsButton();
+    expect(screen.getByText("Suggested")).toBeTruthy();
 
     await submitAndSignIn(router);
 
     expect(router.state.location.search).toEqual({ step: "guide-check" });
-    expect(
-      await screen.findByRole("button", { name: "Remove Algorithms" })
-    ).toBeTruthy();
-    expect(screen.getByLabelText<HTMLTextAreaElement>(/^summary/i).value).toBe(
-      "A paragraph written before any account."
-    );
-    expect(suggested()).toEqual(["SubjectsSuggested", "SummarySuggested"]);
+    expect(await removeAlgorithmsButton()).toBeTruthy();
+    expect(screen.getByText("Suggested")).toBeTruthy();
+    expect(screen.queryByLabelText("Summary")).toBeNull();
     await settle();
     expect(proposalRequests()).toHaveLength(1);
+
+    backToWriting();
+    const summary = await screen.findByRole<HTMLTextAreaElement>("textbox", {
+      name: "Summary",
+      description: "Suggested",
+    });
+    expect(summary.value).toBe("A paragraph written before any account.");
   });
 
   it("leave the summary of the request she claimed as it came", async () => {
@@ -642,19 +651,20 @@ describe("Proposals through the sign-in trip", () => {
       target: { value: "An invariant holds before each pass." },
     });
     fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
-    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await removeAlgorithmsButton();
 
     await submitAndSignIn(router);
 
-    expect(
-      await screen.findByRole("button", { name: "Remove Algorithms" })
-    ).toBeTruthy();
+    expect(await removeAlgorithmsButton()).toBeTruthy();
+    expect(screen.getByText("Suggested")).toBeTruthy();
     await settle();
     expect(proposalRequests()).toHaveLength(1);
-    expect(screen.getByLabelText<HTMLTextAreaElement>(/^summary/i).value).toBe(
-      "Each pass."
-    );
-    expect(suggested()).toEqual(["SubjectsSuggested"]);
+
+    backToWriting();
+    const summary =
+      await screen.findByLabelText<HTMLTextAreaElement>("Summary");
+    expect(summary.value).toBe("Each pass.");
+    expect(screen.queryByText("Suggested")).toBeNull();
   });
 });
 
@@ -800,6 +810,7 @@ describe("Check with no session", () => {
       target: { value: "A paragraph written before any account." },
     });
     fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
+    fireEvent.click(await screen.findByText("More guide details"));
 
     expect(
       await screen.findByRole("button", { name: "Remove Algorithms" })

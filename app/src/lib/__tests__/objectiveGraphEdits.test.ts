@@ -243,6 +243,22 @@ describe("adoptSavedSnapshot", () => {
     expect(next.targets).toEqual(["r"]);
     expect(next.subObjectives[0].curatedSequence).toEqual(["kept"]);
   });
+
+  it("keeps a reviewed placement local when the curator saves another change", () => {
+    const next = adoptSavedSnapshot(
+      draft(
+        {
+          nodes: [guide("a"), guide("b")],
+          edges: [{ ...drawn("a", "b"), objectiveOnly: true }],
+        },
+        { targets: ["b"] }
+      ),
+      snapshot([stored("a", "base-a"), stored("kept", "base-b")])
+    );
+    expect(graphToApi(next.graph).edges).toEqual([
+      { from_node_id: "a", to_node_id: "kept", objective_only: true },
+    ]);
+  });
 });
 
 describe("addWalkthrough", () => {

@@ -86,7 +86,7 @@ export function adoptSavedSnapshot(
     const id = isDrawnEdge(e)
       ? drawnEdgeId(source, target)
       : guideEdgeId(source, target);
-    return { id, source, target };
+    return { ...e, id, source, target };
   });
 
   // Published prerequisites between these guides, which the canvas never saw.
@@ -411,9 +411,11 @@ export function graphToApi(graph: ObjectiveGraphData): ObjectiveGraphInput {
         ? { id: n.id, title: n.title, summary: n.summary }
         : { id: n.id, guide_base_id: n.guideBaseId }
     ),
-    edges: graph.edges
-      .filter(isDrawnEdge)
-      .map((e) => ({ from_node_id: e.source, to_node_id: e.target })),
+    edges: graph.edges.filter(isDrawnEdge).map((e) => ({
+      from_node_id: e.source,
+      to_node_id: e.target,
+      ...(e.objectiveOnly ? { objective_only: true } : {}),
+    })),
   };
 }
 

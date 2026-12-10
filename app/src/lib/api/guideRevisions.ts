@@ -1,5 +1,6 @@
 import type { InferRequestType } from "hono/client";
 import type { DisclaimerSlug } from "@bluelearn/schemas";
+import type { GuideContribution } from "@/types/contributions";
 import { client } from "@/lib/api/apiClient";
 import { assertOk } from "@/lib/api/apiHelpers";
 
@@ -30,6 +31,7 @@ export type RemoteRevision = {
   base_slug: string | null;
   variant_slug: string | null;
   prerequisites: Array<string>;
+  objectivePlacement: GuideContribution["objectivePlacement"];
   todos: Array<{
     title: string;
     summary: string;

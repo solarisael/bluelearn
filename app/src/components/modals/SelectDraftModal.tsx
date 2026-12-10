@@ -136,6 +136,7 @@ export const SelectDraftModal = ({
         newSubjects: pending,
         prereqs: remote.prerequisites,
         requests: remote.todos,
+        objectivePlacement: remote.objectivePlacement,
         disclaimers: remote.disclaimers,
       },
       revisionId: remote.revision.id,

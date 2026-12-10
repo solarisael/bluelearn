@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { disclaimerSchema } from "@bluelearn/schemas";
+import { disclaimerSchema, objectivePlacementSchema } from "@bluelearn/schemas";
 
 // Schemas are only used to check drafts restored from localStorage. Doesn't use shared
 // schemas because an empty field here is "" not null.
@@ -27,6 +27,7 @@ export const guideContributionSchema = z.object({
   prereqs: z.array(z.string()),
   requests: z.array(z.object({ title: z.string(), summary: z.string() })),
   disclaimers: z.array(disclaimerSchema),
+  objectivePlacement: objectivePlacementSchema.nullish(),
 });
 
 export const variantContributionSchema = z.object({
@@ -70,6 +71,7 @@ export const objectiveGraphEdgeSchema = z.object({
   id: z.string(),
   source: z.string(),
   target: z.string(),
+  objectiveOnly: z.boolean().optional(),
 });
 
 export const objectiveGraphSchema = z.object({

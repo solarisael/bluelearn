@@ -247,7 +247,17 @@ const titleField = () => screen.getByLabelText<HTMLInputElement>(/^title/i);
 const bodyField = () =>
   screen.findByLabelText<HTMLTextAreaElement>("Guide body");
 const summaryField = () =>
-  screen.getByLabelText<HTMLTextAreaElement>(/^summary/i);
+  screen.getByLabelText<HTMLTextAreaElement>("Summary");
+const detailsToggle = () => screen.getByText("More guide details");
+const detailsOpen = () => detailsToggle().closest("details")?.open;
+const openDetails = () => {
+  if (!detailsOpen()) fireEvent.click(detailsToggle());
+};
+const findSubject = (name: string) => {
+  openDetails();
+
+  return screen.findByRole("button", { name: `Remove ${name}` });
+};
 const subjectsField = () =>
   screen
     .getByText("Existing Subjects")
@@ -260,8 +270,10 @@ const subjectsSuggested = () =>
     screen.getByRole("heading", { name: /^subjects/i }).parentElement!
   ).queryByText("Suggested") !== null;
 const summarySuggested = () =>
-  summaryField().getAttribute("aria-describedby") === "summary-suggested" &&
-  screen.queryByText("Suggested", { selector: "#summary-suggested" }) !== null;
+  screen.queryByRole("textbox", {
+    name: "Summary",
+    description: "Suggested",
+  }) !== null;
 
 const write = async (title: string, body: string) => {
   fireEvent.change(titleField(), { target: { value: title } });
@@ -373,11 +385,10 @@ describe("Check proposes, the writer corrects", () => {
     await write(cardsTitle, cardsBody);
     next();
 
-    expect(
-      await screen.findByRole("button", { name: "Remove Algorithms" })
-    ).toBeTruthy();
-    expect(summaryField().value).toBe(sortingProposals.summary);
+    expect(await findSubject("Algorithms")).toBeTruthy();
     expect(subjectsSuggested()).toBe(true);
+    back();
+    expect(summaryField().value).toBe(sortingProposals.summary);
     expect(summarySuggested()).toBe(true);
     expect(proposalRequests()).toEqual([
       { title: cardsTitle, body: cardsBody },
@@ -402,7 +413,7 @@ describe("Check proposes, the writer corrects", () => {
     renderContribute({});
     await write(cardsTitle, cardsBody);
     next();
-    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await findSubject("Algorithms");
 
     back();
     next();
@@ -426,9 +437,7 @@ describe("Check proposes, the writer corrects", () => {
     renderContribute({});
     await write(cardsTitle, cardsBody);
     next();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Remove Algorithms" })
-    );
+    fireEvent.click(await findSubject("Algorithms"));
     expect(subjectsSuggested()).toBe(false);
 
     answerProposals = () =>
@@ -443,20 +452,28 @@ describe("Check proposes, the writer corrects", () => {
     });
     next();
 
-    await waitFor(() =>
-      expect(summaryField().value).toBe(
-        "Sorted records make every lookup faster."
-      )
+    await waitFor(() => expect(proposalRequests()).toHaveLength(2));
+    await settle();
+    openDetails();
+    expect(
+      screen.queryByRole("button", { name: "Remove Algorithms" })
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Remove Databases" })
+    ).toBeNull();
+    back();
+    expect(summaryField().value).toBe(
+      "Sorted records make every lookup faster."
     );
     expect(summarySuggested()).toBe(true);
-    expect(screen.queryByRole("button", { name: /^remove /i })).toBeNull();
   });
 
   it("keeps a summary she edited, while subjects she left alone take the new proposal", async () => {
     renderContribute({});
     await write(cardsTitle, cardsBody);
     next();
-    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await findSubject("Algorithms");
+    back();
     fireEvent.change(summaryField(), { target: { value: "My own words." } });
     expect(summarySuggested()).toBe(false);
 
@@ -466,19 +483,18 @@ describe("Check proposes, the writer corrects", () => {
         summary: "Sorted records make every lookup faster.",
         engine: "hybrid",
       });
-    back();
+
     fireEvent.change(await bodyField(), {
       target: { value: `${cardsBody} Indexes keep records sorted.` },
     });
     next();
 
-    expect(
-      await screen.findByRole("button", { name: "Remove Databases" })
-    ).toBeTruthy();
+    expect(await findSubject("Databases")).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Remove Algorithms" })
     ).toBeNull();
     expect(subjectsSuggested()).toBe(true);
+    back();
     expect(summaryField().value).toBe("My own words.");
     expect(summarySuggested()).toBe(false);
   });
@@ -489,19 +505,20 @@ describe("Proposals kept with the draft", () => {
     renderContribute({});
     await write(cardsTitle, cardsBody);
     next();
-    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await findSubject("Algorithms");
 
     answerProposals = () => Response.json(noSearchProposals);
     reopen({ step: "guide-check" });
-    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await findSubject("Algorithms");
     await settle();
     expect(proposalRequests()).toHaveLength(1);
 
     expect(
       screen.getByRole("button", { name: "Remove Algorithms" })
     ).toBeTruthy();
-    expect(summaryField().value).toBe(sortingProposals.summary);
     expect(subjectsSuggested()).toBe(true);
+    back();
+    expect(summaryField().value).toBe(sortingProposals.summary);
     expect(summarySuggested()).toBe(true);
 
     fireEvent.change(summaryField(), {
@@ -509,6 +526,8 @@ describe("Proposals kept with the draft", () => {
     });
 
     expect(summarySuggested()).toBe(false);
+    next();
+    await findSubject("Algorithms");
     expect(subjectsSuggested()).toBe(true);
   });
 
@@ -516,10 +535,10 @@ describe("Proposals kept with the draft", () => {
     renderContribute({});
     await write(cardsTitle, cardsBody);
     next();
-    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await findSubject("Algorithms");
 
     reopen({ step: "guide-check" });
-    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await findSubject("Algorithms");
     await settle();
     expect(proposalRequests()).toHaveLength(1);
 
@@ -534,16 +553,15 @@ describe("Proposals kept with the draft", () => {
       target: { value: `${cardsBody} Indexes keep records sorted.` },
     });
     next();
-    expect(
-      await screen.findByRole("button", { name: "Remove Databases" })
-    ).toBeTruthy();
+    expect(await findSubject("Databases")).toBeTruthy();
     expect(proposalRequests()).toHaveLength(2);
 
     reopen({ step: "guide-check" });
-    await screen.findByRole("button", { name: "Remove Databases" });
+    await findSubject("Databases");
     await settle();
     expect(proposalRequests()).toHaveLength(2);
     expect(subjectsSuggested()).toBe(true);
+    back();
     expect(summarySuggested()).toBe(true);
   });
 });
@@ -574,11 +592,13 @@ describe("A later answer", () => {
     await waitFor(() => expect(proposalRequests()).toHaveLength(1));
     await settle();
 
+    openDetails();
     expect(
       screen.getByRole("button", { name: "Remove Algorithms" })
     ).toBeTruthy();
-    expect(summaryField().value).toBe(sortingProposals.summary);
     expect(subjectsSuggested()).toBe(true);
+    back();
+    expect(summaryField().value).toBe(sortingProposals.summary);
     expect(summarySuggested()).toBe(true);
   });
 
@@ -586,7 +606,7 @@ describe("A later answer", () => {
     renderContribute({});
     await write(cardsTitle, cardsBody);
     next();
-    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await findSubject("Algorithms");
 
     answerProposals = () => Response.json(noSearchProposals);
     back();
@@ -595,14 +615,13 @@ describe("A later answer", () => {
     });
     next();
 
-    await waitFor(() =>
-      expect(summaryField().value).toBe(noSearchProposals.summary)
-    );
-    expect(summarySuggested()).toBe(true);
-    expect(
-      screen.getByRole("button", { name: "Remove Algorithms" })
-    ).toBeTruthy();
+    await waitFor(() => expect(proposalRequests()).toHaveLength(2));
+    await settle();
+    expect(await findSubject("Algorithms")).toBeTruthy();
     expect(subjectsSuggested()).toBe(true);
+    back();
+    expect(summaryField().value).toBe(noSearchProposals.summary);
+    expect(summarySuggested()).toBe(true);
   });
 });
 
@@ -630,7 +649,7 @@ describe("A filled value she did not touch in this tab", () => {
     await waitFor(() => expect(proposalRequests()).toHaveLength(1));
     await settle();
 
-    expect(summaryField().value).toBe("Her own summary.");
+    openDetails();
     expect(
       screen.getByRole("button", { name: "Remove Databases" })
     ).toBeTruthy();
@@ -638,6 +657,8 @@ describe("A filled value she did not touch in this tab", () => {
       screen.queryByRole("button", { name: "Remove Algorithms" })
     ).toBeNull();
     expect(screen.queryByText("Suggested")).toBeNull();
+    back();
+    expect(summaryField().value).toBe("Her own summary.");
   });
 
   it("stays when it came with the request she claimed, while an empty field takes the proposal", async () => {
@@ -649,10 +670,9 @@ describe("A filled value she did not touch in this tab", () => {
     fireEvent.change(await bodyField(), { target: { value: cardsBody } });
     next();
 
-    expect(
-      await screen.findByRole("button", { name: "Remove Algorithms" })
-    ).toBeTruthy();
+    expect(await findSubject("Algorithms")).toBeTruthy();
     expect(subjectsSuggested()).toBe(true);
+    back();
     expect(summaryField().value).toBe("Reason about each iteration.");
     expect(summarySuggested()).toBe(false);
   });
@@ -665,7 +685,7 @@ describe("A filled value she did not touch in this tab", () => {
     await waitFor(() => expect(proposalRequests()).toHaveLength(1));
     await settle();
 
-    expect(summaryField().value).toBe("Her saved summary.");
+    openDetails();
     expect(
       screen.getByRole("button", { name: "Remove Databases" })
     ).toBeTruthy();
@@ -673,11 +693,13 @@ describe("A filled value she did not touch in this tab", () => {
       screen.queryByRole("button", { name: "Remove Algorithms" })
     ).toBeNull();
     expect(screen.queryByText("Suggested")).toBeNull();
+    back();
+    expect(summaryField().value).toBe("Her saved summary.");
   });
 });
 
 describe("When Check asks for proposals", () => {
-  it("asks once after a refusal however much she types on Check, and again when she comes back", async () => {
+  it("asks once after a refusal while details are edited, and again when she comes back", async () => {
     answerProposals = () =>
       Response.json({ error: "Too many requests" }, { status: 429 });
     renderContribute({});
@@ -685,10 +707,10 @@ describe("When Check asks for proposals", () => {
     next();
     await waitFor(() => expect(proposalRequests()).toHaveLength(1));
 
-    for (const typed of ["S", "So", "Sor", "Sort", "Sorts"]) {
-      fireEvent.change(summaryField(), { target: { value: typed } });
-      await settle();
-    }
+    openDetails();
+    pickSubject("Databases");
+    fireEvent.click(screen.getByRole("button", { name: "Remove Databases" }));
+    await settle();
     expect(proposalRequests()).toHaveLength(1);
 
     back();
@@ -699,14 +721,14 @@ describe("When Check asks for proposals", () => {
   it("asks nothing for a guide with no title and no text, nor after the guide is sent", async () => {
     renderContribute({});
     next();
-    await screen.findByText("Existing Subjects");
+    await screen.findByText("More guide details");
     await settle();
     expect(proposalRequests()).toEqual([]);
 
     back();
     await write(cardsTitle, cardsBody);
     next();
-    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await findSubject("Algorithms");
     pressSubmit();
     await confirmSend();
     await screen.findByText(`Submitted for review: ${cardsTitle}`);
@@ -719,32 +741,11 @@ describe("When Check asks for proposals", () => {
 });
 
 describe("The Check step", () => {
-  it("shows Subjects, Summary, Read first, Type and Disclaimers in that order", async () => {
-    renderContribute({});
-    next();
-    await screen.findByText("Existing Subjects");
-
-    const fields: Array<[string, Element]> = [
-      ["Subjects", screen.getByRole("heading", { name: /^subjects/i })],
-      ["Summary", summaryField()],
-      ["Read first", screen.getByText("Read first")],
-      ["Type", screen.getByText("Type")],
-      ["Disclaimers", screen.getByText("Disclaimers")],
-    ];
-    const inPageOrder = [...fields]
-      .sort(([, a], [, b]) =>
-        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
-      )
-      .map(([name]) => name);
-
-    expect(inPageOrder).toEqual(fields.map(([name]) => name));
-  });
-
   it("sends the proposed subjects and summary when she agrees and types nothing", async () => {
     renderContribute({});
     await write(cardsTitle, cardsBody);
     next();
-    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await findSubject("Algorithms");
 
     pressSubmit();
     await confirmSend();
@@ -782,7 +783,7 @@ describe("The Check step", () => {
     renderContribute({});
     await write(cardsTitle, cardsBody);
     next();
-    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await findSubject("Algorithms");
 
     pressSubmit();
     await confirmSend();
@@ -794,7 +795,7 @@ describe("The Check step", () => {
       screen.getByText("This guide is already waiting for review")
     ).toBeTruthy();
     expect(subjectsPicker().getAttribute("aria-invalid")).toBeNull();
-    expect(summaryField().getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back to Write" })).toBeNull();
   });
 });
 
@@ -808,16 +809,21 @@ describe("Check without proposals", () => {
     await waitFor(() => expect(proposalRequests()).toHaveLength(1));
     await settle();
 
-    expect(summaryField().value).toBe("");
+    openDetails();
     expect(screen.queryByRole("button", { name: /^remove /i })).toBeNull();
     expect(screen.queryByText("Suggested")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(anyToast()).toBeNull();
 
     pickSubject("Databases");
+    back();
+    fireEvent.click(screen.getByText("Add a summary"));
+    expect(summaryField().value).toBe("");
     fireEvent.change(summaryField(), {
       target: { value: "Two ways to order a hand of cards." },
     });
+    next();
+    expect(await findSubject("Databases")).toBeTruthy();
     pressSubmit();
     await confirmSend();
 
@@ -845,14 +851,14 @@ describe("Check without proposals", () => {
     await write(cardsTitle, cardsBody);
     next();
 
-    await waitFor(() =>
-      expect(summaryField().value).toBe(
-        "Bubble sort swaps neighbours until nothing moves."
-      )
-    );
-    expect(summarySuggested()).toBe(true);
+    await waitFor(() => expect(proposalRequests()).toHaveLength(1));
+    await settle();
+    openDetails();
     expect(subjectsSuggested()).toBe(false);
     expect(screen.queryByRole("button", { name: /^remove /i })).toBeNull();
+    back();
+    expect(summaryField().value).toBe(noSearchProposals.summary);
+    expect(summarySuggested()).toBe(true);
   });
 });
 
@@ -863,16 +869,18 @@ describe("A send that misses a field", () => {
     renderContribute({});
     await write(cardsTitle, cardsBody);
     next();
-    await waitFor(() =>
-      expect(summaryField().value).toBe(sortingProposals.summary)
-    );
+    await waitFor(() => expect(proposalRequests()).toHaveLength(1));
+    await settle();
+    expect(detailsOpen()).toBe(false);
 
     pressSubmit();
+
+    expect(detailsOpen()).toBe(true);
 
     expect(subjectsPicker().getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("Add at least one subject.")).toBeTruthy();
     expect(document.activeElement).toBe(subjectsPicker());
-    expect(summaryField().getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back to Write" })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(anyToast()).toBeNull();
     expect(writes()).toEqual([]);
@@ -883,28 +891,45 @@ describe("A send that misses a field", () => {
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
-  it("marks the summary and takes the cursor there, with no dialog and no toast", async () => {
+  it("sends her Back to Write for a missing summary without a dialog or toast", async () => {
     answerProposals = () => Response.json({ ...sortingProposals, summary: "" });
     renderContribute({});
     await write(cardsTitle, cardsBody);
     next();
-    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await findSubject("Algorithms");
 
     pressSubmit();
 
-    expect(summaryField().getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByText("Add a summary.")).toBeTruthy();
-    expect(document.activeElement).toBe(summaryField());
+    expect(screen.getByText("This guide has no summary yet.")).toBeTruthy();
+    const backToWrite = screen.getByRole("button", { name: "Back to Write" });
+    expect(document.activeElement).toBe(backToWrite);
     expect(subjectsPicker().getAttribute("aria-invalid")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(anyToast()).toBeNull();
+    expect(writes()).toEqual([]);
+
+    fireEvent.click(backToWrite);
+    expect(summaryField().closest("details")?.open).toBe(true);
+    expect(summaryField().getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("Add a summary.")).toBeTruthy();
+    fireEvent.change(summaryField(), { target: { value: "My own words." } });
+    next();
+    pressSubmit();
+    await confirmSend();
+
+    expect(
+      await screen.findByText(`Submitted for review: ${cardsTitle}`)
+    ).toBeTruthy();
+    expect(sent.find(({ path }) => path === "/guides")?.body).toMatchObject({
+      summary: "My own words.",
+    });
   });
 
   it("offers the way back to Write for a missing title", async () => {
     renderContribute({});
     fireEvent.change(await bodyField(), { target: { value: cardsBody } });
     next();
-    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await findSubject("Algorithms");
 
     pressSubmit();
 
@@ -964,7 +989,7 @@ describe("A send that misses a field", () => {
     await waitFor(() =>
       expect(subjectsPicker().getAttribute("aria-invalid")).toBe("true")
     );
-    expect(summaryField().getAttribute("aria-invalid")).toBe("true");
+    expect(detailsOpen()).toBe(true);
     expect(screen.getByText("This guide has no text yet.")).toBeTruthy();
     expect(screen.queryByText(/could not submit/i)).toBeNull();
     expect(screen.queryByText(/\btag\b/)).toBeNull();
@@ -974,6 +999,10 @@ describe("A send that misses a field", () => {
       "POST /guides",
       "POST /guide-revisions/rev-2/submit",
     ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to Write" }));
+    expect(summaryField().getAttribute("aria-invalid")).toBe("true");
+    expect(summaryField().value).toBe("");
   });
 });
 
@@ -991,6 +1020,7 @@ describe("The first save from Check", () => {
     });
     next();
     await waitFor(() => expect(proposalRequests()).toHaveLength(1));
+    openDetails();
 
     fireEvent.change(
       screen.getByPlaceholderText("Enter the title of the missing guide."),
@@ -1052,7 +1082,7 @@ describe("The send dialog", () => {
     renderContribute({});
     await write(cardsTitle, cardsBody);
     next();
-    await screen.findByRole("button", { name: "Remove Algorithms" });
+    await findSubject("Algorithms");
 
     pressSubmit();
     const dialog = await screen.findByRole("dialog");
@@ -1080,7 +1110,7 @@ describe("The step ids the route writes", () => {
   it("are steps of the guide road when she moves between Write and Check", async () => {
     renderContribute({});
     next();
-    await screen.findByText("Existing Subjects");
+    await screen.findByText("More guide details");
     back();
 
     expect(writtenSteps()).toEqual([
