@@ -48,10 +48,10 @@ export const EditorSidebar = ({
   onAddGuide,
   onDeleteGuide,
 }: Props) => {
-  // The graph turns vertical below the md breakpoint; there the rail would
-  // leave no room to write, so it starts closed.
   const narrow = useGraphDirection() === "vertical";
-  const [collapsed, setCollapsed] = useState(narrow);
+  const desktop = useState(false);
+  const mobile = useState(true);
+  const [collapsed, setCollapsed] = narrow ? mobile : desktop;
   const [selectDraftModalOpen, setSelectDraftModalOpen] = useState(false);
   const [selectedDrafts, setSelectedDrafts] = useState<Array<string>>([]);
 
