@@ -283,6 +283,85 @@ export type Database = {
           },
         ]
       }
+      guide_revision_objective_placements: {
+        Row: {
+          after_node_id: string | null
+          applied_revision_id: string | null
+          before_node_id: string | null
+          created_at: string
+          guide_revision_id: string
+          objective_revision_id: string
+          resolved_at: string | null
+          resolved_by: string | null
+          status: Database["public"]["Enums"]["objective_placement_status"]
+        }
+        Insert: {
+          after_node_id?: string | null
+          applied_revision_id?: string | null
+          before_node_id?: string | null
+          created_at?: string
+          guide_revision_id: string
+          objective_revision_id: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: Database["public"]["Enums"]["objective_placement_status"]
+        }
+        Update: {
+          after_node_id?: string | null
+          applied_revision_id?: string | null
+          before_node_id?: string | null
+          created_at?: string
+          guide_revision_id?: string
+          objective_revision_id?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: Database["public"]["Enums"]["objective_placement_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guide_revision_objective_placements_after_node_id_objective_revision_id_fkey"
+            columns: ["after_node_id", "objective_revision_id"]
+            isOneToOne: false
+            referencedRelation: "objective_revision_nodes"
+            referencedColumns: ["id", "revision_id"]
+          },
+          {
+            foreignKeyName: "guide_revision_objective_placements_applied_revision_id_fkey"
+            columns: ["applied_revision_id"]
+            isOneToOne: false
+            referencedRelation: "objective_revisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guide_revision_objective_placements_before_node_fkey"
+            columns: ["before_node_id", "objective_revision_id"]
+            isOneToOne: false
+            referencedRelation: "objective_revision_nodes"
+            referencedColumns: ["id", "revision_id"]
+          },
+          {
+            foreignKeyName: "guide_revision_objective_placements_guide_revision_id_fkey"
+            columns: ["guide_revision_id"]
+            isOneToOne: true
+            referencedRelation: "guide_revisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guide_revision_objective_placements_objective_revision_id_fkey"
+            columns: ["objective_revision_id"]
+            isOneToOne: false
+            referencedRelation: "objective_revisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guide_revision_objective_placements_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       guide_revision_subjects: {
         Row: {
           guide_revision_id: string
@@ -522,16 +601,19 @@ export type Database = {
       objective_revision_edges: {
         Row: {
           from_node_id: string
+          objective_only: boolean
           revision_id: string
           to_node_id: string
         }
         Insert: {
           from_node_id: string
+          objective_only?: boolean
           revision_id: string
           to_node_id: string
         }
         Update: {
           from_node_id?: string
+          objective_only?: boolean
           revision_id?: string
           to_node_id?: string
         }
@@ -549,6 +631,32 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "objective_revision_nodes"
             referencedColumns: ["id", "revision_id"]
+          },
+        ]
+      }
+      objective_revision_edge_suppressions: {
+        Row: {
+          from_guide_base_id: string
+          revision_id: string
+          to_guide_base_id: string
+        }
+        Insert: {
+          from_guide_base_id: string
+          revision_id: string
+          to_guide_base_id: string
+        }
+        Update: {
+          from_guide_base_id?: string
+          revision_id?: string
+          to_guide_base_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "objective_revision_edge_suppressions_revision_id_fkey"
+            columns: ["revision_id"]
+            isOneToOne: false
+            referencedRelation: "objective_revisions"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -698,6 +806,7 @@ export type Database = {
           based_on_revision_id: string | null
           change_summary: string | null
           created_at: string
+          graph_source_revision_id: string | null
           id: string
           objective_id: string
           published_at: string | null
@@ -711,6 +820,7 @@ export type Database = {
           based_on_revision_id?: string | null
           change_summary?: string | null
           created_at?: string
+          graph_source_revision_id?: string | null
           id?: string
           objective_id: string
           published_at?: string | null
@@ -724,6 +834,7 @@ export type Database = {
           based_on_revision_id?: string | null
           change_summary?: string | null
           created_at?: string
+          graph_source_revision_id?: string | null
           id?: string
           objective_id?: string
           published_at?: string | null
@@ -750,6 +861,13 @@ export type Database = {
           {
             foreignKeyName: "objective_revisions_based_on_revision_id_fkey"
             columns: ["based_on_revision_id"]
+            isOneToOne: false
+            referencedRelation: "objective_revisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "objective_revisions_graph_source_revision_id_fkey"
+            columns: ["graph_source_revision_id"]
             isOneToOne: false
             referencedRelation: "objective_revisions"
             referencedColumns: ["id"]
@@ -1463,6 +1581,10 @@ export type Database = {
       }
     }
     Functions: {
+      accept_objective_placement: {
+        Args: { p_guide_revision_id: string }
+        Returns: Database["public"]["Enums"]["objective_placement_status"]
+      }
       assemble_review_panel: { Args: { p_case_id: string }; Returns: string }
       cast_review_decision: {
         Args: {
@@ -1614,6 +1736,7 @@ export type Database = {
       edge_type: "prerequisite" | "related"
       knowledge_type: "theoretical" | "practical"
       node_status: "draft" | "published" | "archived"
+      objective_placement_status: "proposed" | "accepted" | "stale"
       objective_revision_status: "draft" | "published"
       review_outcome: "approved" | "rejected"
       revision_status: "draft" | "submitted"
@@ -1781,6 +1904,7 @@ export const Constants = {
       edge_type: ["prerequisite", "related"],
       knowledge_type: ["theoretical", "practical"],
       node_status: ["draft", "published", "archived"],
+      objective_placement_status: ["proposed", "accepted", "stale"],
       objective_revision_status: ["draft", "published"],
       review_outcome: ["approved", "rejected"],
       revision_status: ["draft", "submitted"],
