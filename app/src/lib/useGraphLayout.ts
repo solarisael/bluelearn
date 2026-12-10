@@ -32,9 +32,14 @@ export const COMPANION_GAP = 28;
 // Neighbouring ports start parallel runs, so they keep a lane apart.
 export const PORT_PITCH = LANE_GAP;
 
-const EDGE_COLOR = "var(--muted-foreground)";
+// Lighter than a card border, so the cards read first. 65% keeps the line at
+// 3:1 against the page.
+const EDGE_COLOR =
+  "color-mix(in srgb, var(--muted-foreground) 65%, var(--border))";
 const DIMMED_EDGE_COLOR = "var(--border)";
 const LIT_EDGE_COLOR = "var(--brand-bright-blue)";
+const EDGE_WIDTH = 1.5;
+const LIT_EDGE_WIDTH = 3;
 
 type UseGraphLayoutProps = {
   walkthroughData: Walkthrough;
@@ -873,7 +878,7 @@ export function useGraphLayout({
         source,
         target,
         type: "step",
-        style: { stroke: EDGE_COLOR, strokeWidth: 2 },
+        style: { stroke: EDGE_COLOR, strokeWidth: EDGE_WIDTH },
         animated: false,
         zIndex: 0,
         markerEnd: {
@@ -1088,7 +1093,8 @@ export function useGraphLayout({
             : hoveredGuide
               ? LIT_EDGE_COLOR
               : EDGE_COLOR;
-          const strokeWidth = hoveredGuide && !isDimmed ? 3 : 2;
+          const strokeWidth =
+            hoveredGuide && !isDimmed ? LIT_EDGE_WIDTH : EDGE_WIDTH;
           const animated = hoveredGuide !== null && !isDimmed;
 
           if (
