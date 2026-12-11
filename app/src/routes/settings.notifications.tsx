@@ -70,7 +70,7 @@ function RouteComponent() {
         </h1>
       </div>
 
-      <Separator className="mb-8 bg-border" />
+      <Separator className="mb-section bg-border" />
 
       {error && (
         <p role="alert" className="mb-6 text-sm text-destructive">
@@ -78,12 +78,12 @@ function RouteComponent() {
         </p>
       )}
 
-      <div className="max-w-3xl space-y-10">
+      <div className="max-w-3xl space-y-section">
         {notificationSections.map((section) => (
           <section key={section.category} aria-labelledby={section.category}>
             <h2
               id={section.category}
-              className="mb-4 font-mono text-[12px] tracking-[0.08em] text-muted-foreground uppercase"
+              className="mb-lead font-mono text-[12px] tracking-[0.08em] text-muted-foreground uppercase"
             >
               {section.label}
             </h2>
