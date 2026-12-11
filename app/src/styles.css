@@ -26,6 +26,8 @@
 
   /* How far a filled button moves toward the page colour on hover. */
   --hover-mix: 14%;
+  /* How far the border of btn-sec and btn-outline moves toward the text colour on hover. */
+  --hover-border-mix: 50%;
 }
 
 .dark {
@@ -494,10 +496,19 @@
     @media (hover: hover) {
       &:hover:not(:disabled) {
         background-color: color-mix(
-          in oklch,
+          in oklab,
           var(--fill),
           var(--background) var(--hover-mix)
         );
+
+        /* These fills sit too near the page colour for the fill to show a change. */
+        &:is(.btn-sec, .btn-outline) {
+          border-color: color-mix(
+            in oklab,
+            var(--border),
+            var(--foreground) var(--hover-border-mix)
+          );
+        }
       }
     }
   }
