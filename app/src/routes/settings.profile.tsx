@@ -94,7 +94,7 @@ function RouteComponent() {
       </header>
 
       <section className="space-y-flow">
-        <div className="space-y-3">
+        <div className="space-y-lead">
           <div className="space-y-1">
             <FieldLabel className="font-mono tracking-[0.08em] uppercase">
               Profile Picture
@@ -133,7 +133,7 @@ function RouteComponent() {
           </div>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-lead">
           <div className="space-y-1">
             <FieldLabel
               htmlFor="display-name"
@@ -162,7 +162,7 @@ function RouteComponent() {
           />
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-lead">
           <div className="space-y-1">
             <FieldLabel
               required
@@ -193,7 +193,7 @@ function RouteComponent() {
           />
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-lead">
           <div className="space-y-1">
             <FieldLabel
               htmlFor="bio"

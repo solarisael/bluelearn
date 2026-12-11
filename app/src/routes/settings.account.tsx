@@ -174,7 +174,7 @@ function RouteComponent() {
         </h2>
 
         <div className="space-y-flow">
-          <form className="space-y-3" onSubmit={handleSave}>
+          <form className="space-y-lead" onSubmit={handleSave}>
             <div className="space-y-1">
               <FieldLabel
                 htmlFor="email"
@@ -211,7 +211,7 @@ function RouteComponent() {
             </div>
           </form>
 
-          <div className="space-y-3">
+          <div className="space-y-lead">
             <div className="space-y-1">
               <FieldLabel className="font-mono tracking-[0.08em] uppercase">
                 Password
