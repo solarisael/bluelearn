@@ -38,13 +38,16 @@ export const SettingsTabs = () => {
 
     if (!nav || !activeTab) return;
 
-    const visible = nav.getBoundingClientRect();
+    const { paddingLeft, paddingRight } = getComputedStyle(nav);
+    const row = nav.getBoundingClientRect();
     const tab = activeTab.getBoundingClientRect();
+    const leftEdge = row.left + Number.parseFloat(paddingLeft);
+    const rightEdge = row.right - Number.parseFloat(paddingRight);
 
-    if (tab.left < visible.left) {
-      nav.scrollBy({ left: tab.left - visible.left, behavior: "instant" });
-    } else if (tab.right > visible.right) {
-      nav.scrollBy({ left: tab.right - visible.right, behavior: "instant" });
+    if (tab.left < leftEdge) {
+      nav.scrollBy({ left: tab.left - leftEdge, behavior: "instant" });
+    } else if (tab.right > rightEdge) {
+      nav.scrollBy({ left: tab.right - rightEdge, behavior: "instant" });
     }
   }, [pathname]);
 
