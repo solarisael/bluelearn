@@ -19,7 +19,7 @@ import { DraggableGuideCard } from "@/components/contribute/DraggableGuideCard";
 import { Badge } from "@/components/ui/badge";
 import { StepperActionHeader } from "@/components/contribute/StepperActionHeader";
 import { formatDuration } from "@/lib/guideUtils";
-import { getTargetPrerequisiteWalkthrough } from "@/lib/useGraphLayout";
+import { getTargetPrerequisiteWalkthrough } from "@/lib/graph/walkthroughArrows";
 import { nodeCard, prerequisiteWalkthrough } from "@/lib/objectiveGraphEdits";
 import {
   Card,

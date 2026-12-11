@@ -11,17 +11,14 @@ import type * as ReactType from "react";
 import type * as XyflowReact from "@xyflow/react";
 import type { Walkthrough } from "@bluelearn/schemas";
 import type { GraphDirection } from "@/lib/graphDirection";
-import type { Cell, GraphNodeData } from "@/lib/useGraphLayout";
+import type { Cell } from "@/lib/graph/placementGrid";
+import type { GraphNodeData } from "@/lib/useGraphLayout";
 import { ATLAS_SPACING } from "@/components/graph/GuideGraph";
 import { GuideGraphNode } from "@/components/graph/GuideGraphNode";
 import { LANE_GAP, routeGraphArrows } from "@/lib/graphArrowLanes";
-import {
-  PORT_PITCH,
-  clearLanes,
-  getTargetPrerequisiteWalkthrough,
-  makeRoom,
-  useGraphLayout,
-} from "@/lib/useGraphLayout";
+import { clearLanes, makeRoom } from "@/lib/graph/placementGrid";
+import { getTargetPrerequisiteWalkthrough } from "@/lib/graph/walkthroughArrows";
+import { PORT_PITCH, useGraphLayout } from "@/lib/useGraphLayout";
 
 vi.mock("@xyflow/react", async () => {
   const React = await vi.importActual<typeof ReactType>("react");
