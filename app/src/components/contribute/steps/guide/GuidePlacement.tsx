@@ -35,6 +35,7 @@ import {
   readingOrder,
 } from "@/lib/placementAtlas/placementAtlas";
 import { usePlacementAtlas } from "@/lib/placementAtlas/usePlacementAtlas";
+import { cn } from "@/lib/utils";
 
 type PropTypes = {
   guide: CheckedGuide;
@@ -57,7 +58,7 @@ const DRAFT = "draft:new-guide";
 // The one card for read-first guides the map has no card for.
 const READ_FIRST = "read-first";
 const READ_FIRST_EDGE =
-  "pointer-events-none [&_.react-flow__edge-path]:stroke-foreground! [&_.react-flow__edge-path]:[stroke-dasharray:1_5] [&_.react-flow__edge-path]:[stroke-linecap:round] [&_.react-flow__edge-text]:text-sm";
+  "pointer-events-none edge-path:stroke-foreground! edge-path:[stroke-dasharray:1_5] edge-path:[stroke-linecap:round] edge-text:text-sm";
 
 // enough: open four objective snapshots and their walkthroughs at a time;
 // fetch the next group only when the writer asks to expand the map.
@@ -1104,8 +1105,7 @@ const ComparisonGraph = ({
   const edgeClassName = (source: string, target: string) => {
     const edge = byPair.get(JSON.stringify([source, target]));
     if (source === after && target === before) {
-      if (hovering)
-        return "[&_.react-flow__edge-path]:stroke-primary! [&_.react-flow__edge-path]:stroke-4";
+      if (hovering) return "edge-path:stroke-primary! edge-path:stroke-4!";
       if (edge?.objectiveIds.size === 1 && edge.walkthroughAnchors.size === 0)
         return "opacity-0";
       return "opacity-40";
@@ -1120,9 +1120,10 @@ const ComparisonGraph = ({
     target,
     type: "step",
     ariaLabel: `Proposed: ${edgeLabel(source, target)}`,
-    className: `pointer-events-none [&_.react-flow__edge-path]:stroke-primary! [&_.react-flow__edge-path]:[stroke-dasharray:6_4]${
-      hovering ? " opacity-50 motion-reduce:[&_path]:animate-none!" : ""
-    }`,
+    className: cn(
+      "pointer-events-none edge-path:stroke-primary! edge-path:[stroke-dasharray:6_4]",
+      hovering && "opacity-50 motion-reduce:[&_path]:animate-none!"
+    ),
     animated: hovering,
     interactionWidth: 0,
     focusable: false,

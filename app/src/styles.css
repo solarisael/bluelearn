@@ -6,6 +6,11 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The parts of a graph arrow. An arbitrary variant cannot name them, because
+   Tailwind reads each "_" of the class name as a space. */
+@custom-variant edge-path (& .react-flow__edge-path);
+@custom-variant edge-text (& .react-flow__edge-text);
+
 /* == BRAND COLORS == */
 :root {
   --brand-body: #161a1e;
