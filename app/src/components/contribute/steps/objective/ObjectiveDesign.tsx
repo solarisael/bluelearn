@@ -34,6 +34,12 @@ import { getGuideWalkthrough } from "@/lib/api/guides";
 import { LEVEL_AXIS, useGraphDirection } from "@/lib/graphDirection";
 import { layoutObjectiveGraph } from "@/lib/objectiveGraphLayout";
 import {
+  DIMMED_EDGE_COLOR,
+  EDGE_COLOR,
+  EDGE_WIDTH,
+  LIT_EDGE_WIDTH,
+} from "@/lib/graphArrowInk";
+import {
   addGuideNode,
   addRequestNode,
   addWalkthrough,
@@ -71,10 +77,8 @@ const SPACING: Record<
 // pointer; every other move (a release, a relayout) glides.
 const GLIDE_TO_SLOT =
   "transition-transform duration-300 ease-out [&.dragging]:transition-none";
-const EDGE_COLOR = "var(--muted-foreground)";
 const PREREQUISITE_EDGE_COLOR = "var(--brand-orange)";
 const FOLLOW_UP_EDGE_COLOR = "var(--brand-muted-green)";
-const DIMMED_EDGE_COLOR = "var(--border)";
 
 type Guide = Awaited<ReturnType<typeof listGuides>>[number];
 
@@ -217,8 +221,7 @@ const ObjectiveGraph = ({ graph, onGraphChange }: ObjectiveGraphProps) => {
   useEffect(() => setNodes(flowNodes), [flowNodes, setNodes]);
   useEffect(() => setEdges(flowEdges), [flowEdges, setEdges]);
 
-  // Widths and dimming match the walkthrough graph (lib/useGraphLayout.ts);
-  // only the design canvas tells a guide's prerequisites from its follow-ups.
+  // Only the design canvas tells a guide's prerequisites from its follow-ups.
   useEffect(() => {
     const { upstream, downstream } = hoveredNodeId
       ? upstreamAndDownstream(graph.edges, hoveredNodeId)
@@ -253,7 +256,7 @@ const ObjectiveGraph = ({ graph, onGraphChange }: ObjectiveGraphProps) => {
           let stroke = hoveredNodeId ? DIMMED_EDGE_COLOR : EDGE_COLOR;
           if (isPrerequisite) stroke = PREREQUISITE_EDGE_COLOR;
           else if (isFollowUp) stroke = FOLLOW_UP_EDGE_COLOR;
-          const strokeWidth = isLit ? 3 : 2;
+          const strokeWidth = isLit ? LIT_EDGE_WIDTH : EDGE_WIDTH;
 
           const unchanged =
             e.style?.stroke === stroke &&
@@ -489,7 +492,7 @@ function toFlowEdges(graph: ObjectiveGraphData): Array<Edge> {
     type: "step",
     style: {
       stroke: EDGE_COLOR,
-      strokeWidth: 2,
+      strokeWidth: EDGE_WIDTH,
       strokeDasharray: edge.objectiveOnly ? "5 3" : undefined,
     },
     label: edge.objectiveOnly ? "This objective only" : undefined,

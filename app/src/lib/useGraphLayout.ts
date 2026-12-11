@@ -3,6 +3,12 @@ import { MarkerType, useEdgesState, useNodesState } from "@xyflow/react";
 import type { Edge, Node } from "@xyflow/react";
 import type { Walkthrough } from "@bluelearn/schemas";
 import type { GraphDirection } from "@/lib/graphDirection";
+import {
+  DIMMED_EDGE_COLOR,
+  EDGE_COLOR,
+  EDGE_WIDTH,
+  LIT_EDGE_WIDTH,
+} from "@/lib/graphArrowInk";
 import { CARD_GAP, LANE_GAP } from "@/lib/graphArrowLanes";
 import { LEVEL_AXIS, gridPoint } from "@/lib/graphDirection";
 
@@ -32,14 +38,7 @@ export const COMPANION_GAP = 28;
 // Neighbouring ports start parallel runs, so they keep a lane apart.
 export const PORT_PITCH = LANE_GAP;
 
-// Lighter than a card border, so the cards read first. 65% keeps the line at
-// 3:1 against the page.
-const EDGE_COLOR =
-  "color-mix(in srgb, var(--muted-foreground) 65%, var(--border))";
-const DIMMED_EDGE_COLOR = "var(--border)";
 const LIT_EDGE_COLOR = "var(--brand-bright-blue)";
-const EDGE_WIDTH = 1.5;
-const LIT_EDGE_WIDTH = 3;
 
 type UseGraphLayoutProps = {
   walkthroughData: Walkthrough;
