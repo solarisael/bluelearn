@@ -109,7 +109,7 @@ function RouteComponent() {
   return (
     <div
       data-demo="reader-page"
-      className="mx-auto flex max-w-7xl flex-col border-b bg-background md:grid md:grid-cols-[320px_1fr]"
+      className="flex flex-col border-b bg-background md:grid"
     >
       <GuideSidebar
         key={variant.id}
@@ -128,7 +128,7 @@ function RouteComponent() {
       />
 
       <div data-demo="reader" className="min-w-0">
-        <main className="min-w-0 px-4 px-10 lg:px-16">
+        <main className="min-w-0">
           {/* Breadcrumbs */}
           <div
             data-guide-toolbar

@@ -203,17 +203,6 @@ function guideCards(items: Array<GuideListItem>) {
     }));
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      data-demo-page="browse"
-      className="mx-auto max-w-[1280px] bg-background"
-    >
-      {children}
-    </div>
-  );
-}
-
 function SectionPager({
   found,
   page,
@@ -282,11 +271,8 @@ function RouteComponent() {
     });
 
   return (
-    <Shell>
-      <section
-        data-demo-listing-header
-        className="border-b px-8 py-10 lg:px-16"
-      >
+    <>
+      <section data-demo-listing-header className="border-b">
         <div
           data-demo-heading-row
           className="mb-4 flex items-center justify-between"
@@ -350,16 +336,13 @@ function RouteComponent() {
       </section>
 
       {error && (
-        <p
-          data-demo-state
-          className="px-8 py-10 text-sm text-destructive lg:px-16"
-        >
+        <p data-demo-state className="text-sm text-destructive">
           {error}
         </p>
       )}
 
       {!error && (
-        <section data-demo-results className="px-8 py-10 lg:px-16">
+        <section data-demo-results>
           {/* Objectives */}
           {objectives && (
             <CollapsibleSection
@@ -479,6 +462,6 @@ function RouteComponent() {
           )}
         </section>
       )}
-    </Shell>
+    </>
   );
 }

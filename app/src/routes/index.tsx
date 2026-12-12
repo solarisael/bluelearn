@@ -54,7 +54,7 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   return (
-    <div data-demo-page="home" className="mx-auto max-w-[1280px] bg-background">
+    <div data-demo-page="home" className="bg-background">
       <HomeSearch />
       <div className="grid gap-group border-y py-item lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:py-group">
         <LearningPaths />
