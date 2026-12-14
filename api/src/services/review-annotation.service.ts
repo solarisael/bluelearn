@@ -72,8 +72,11 @@ const RAISED_STATUS: Record<string, ContentfulStatusCode> = {
 
 function rpcFailure(error: PostgrestError, fallback: string) {
   const status = RAISED_STATUS[error.code];
+
   if (status) return new ServiceError(error.message, status);
+
   console.error(error);
+
   return new ServiceError(fallback, 500);
 }
 
@@ -95,6 +98,7 @@ async function loadCaseContext(
     console.error(error);
     throw new ServiceError("Failed to load review case", 500);
   }
+
   if (!data) throw new ServiceError("Review case not found", 404);
 
   const row = data as unknown as CaseContextRow;
@@ -132,6 +136,7 @@ async function loadReadableRevision(
     console.error(error);
     throw new ServiceError("Failed to load review revision", 500);
   }
+
   if (!data) throw new ServiceError("You cannot view this revision", 403);
 
   if ("body" in data) context.body = data.body;
@@ -140,6 +145,7 @@ async function loadReadableRevision(
 // Mirrors has_live_review_seat, which enforces the same rule on every write.
 function isLiveSeat(seat: Seat) {
   if (seat.status === "completed") return true;
+
   return (
     seat.status === "assigned" &&
     (seat.expires_at === null || Date.now() <= Date.parse(seat.expires_at))
@@ -153,6 +159,7 @@ function viewerOf(context: CaseContext, viewerId: string | null) {
       : context.seats.filter((s) => s.member_id === viewerId);
   const isAuthor = viewerId !== null && context.authorId === viewerId;
   const isPanelist = seats.length > 0;
+
   return {
     role: isPanelist ? "panelist" : isAuthor ? "author" : "public",
     isAuthor,
@@ -173,6 +180,7 @@ async function isSuspended(service: DB, userId: string) {
     console.error(error);
     throw new ServiceError("Unable to verify account status", 500);
   }
+
   return data?.is_suspended ?? true;
 }
 
@@ -222,6 +230,7 @@ async function loadPeople(
       role: p.id === context.authorId ? "author" : "panelist",
     });
   }
+
   return people;
 }
 
@@ -239,7 +248,9 @@ function anchorStatus(
   if (row.revision_id !== context.revisionId || context.body === null)
     return "outdated";
   if (row.source_start === null || row.source_end === null) return "current";
+
   const slice = context.body.slice(row.source_start, row.source_end);
+
   return slice === row.source_text ? "current" : "outdated";
 }
 
@@ -460,6 +471,7 @@ async function loadThread(
   ]);
 
   const anchor = data.review_thread_anchor_is_current ? "current" : "outdated";
+
   return toThread(data, anchor, people, callerId);
 }
 

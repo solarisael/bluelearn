@@ -25,6 +25,7 @@ export function filtersToParams(
     filters.scope === "guides" && filters.knowledgeType
       ? `knowledge_type:=${filters.knowledgeType}`
       : undefined;
+
   return { collections, ...(filter_by ? { filter_by } : {}) };
 }
 
@@ -70,9 +71,11 @@ export async function search(
     },
     { init: { signal } }
   );
+
   await assertOk(res);
 
   const { results } = await res.json();
+
   return {
     guides: hitsOf<GuideListItem>(results.guides),
     objectives: hitsOf<ObjectiveListItem>(results.objectives),

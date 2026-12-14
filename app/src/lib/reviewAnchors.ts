@@ -35,6 +35,7 @@ function guideTextNodes(content: HTMLElement) {
     NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
     (node) => {
       if (!(node instanceof Element)) return NodeFilter.FILTER_ACCEPT;
+
       return node.hasAttribute(GUIDE_UI_ATTR)
         ? NodeFilter.FILTER_REJECT
         : NodeFilter.FILTER_SKIP;
@@ -42,15 +43,19 @@ function guideTextNodes(content: HTMLElement) {
   );
 
   const nodes: Array<Text> = [];
+
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     nodes.push(node as Text);
   }
+
   return nodes;
 }
 
 function textOf(content: HTMLElement) {
   let text = "";
+
   for (const node of guideTextNodes(content)) text += node.data;
+
   return text;
 }
 
@@ -59,12 +64,14 @@ function sourceOffsets(first: HTMLElement, last: HTMLElement) {
   const end = last.getAttribute(BLOCK_SOURCE_END_ATTR);
 
   if (!start || !end) return { source_start: null, source_end: null };
+
   return { source_start: Number(start), source_end: Number(end) };
 }
 
 // Text in the navbar, the sidebar, or a comment card never makes a passage.
 function insideGuideText(root: HTMLElement, node: Node) {
   const element = node instanceof Element ? node : node.parentElement;
+
   return (
     !!element &&
     root.contains(element) &&
@@ -79,9 +86,11 @@ function textOffset(content: HTMLElement, node: Node, offset: number) {
   before.setEnd(node, offset);
 
   let length = 0;
+
   for (const text of guideTextNodes(content)) {
     if (text === node) return length + offset;
     if (!before.intersectsNode(text)) break;
+
     length += text.data.length;
   }
   return length;
@@ -105,8 +114,10 @@ function textParts(content: HTMLElement, from: number, to: number) {
     const start = Math.max(from - position, 0);
     const end = Math.min(to - position, node.data.length);
     position += node.data.length;
+
     if (start < end) parts.push({ node, start, end });
   }
+
   return parts;
 }
 
@@ -117,6 +128,7 @@ function showsText(content: HTMLElement, from: number, to: number) {
     if (node.data.slice(start, end).trim() !== "") return true;
     if (node.parentElement?.closest("pre")) return true;
   }
+
   return false;
 }
 
@@ -138,6 +150,7 @@ export function anchorFromSelection(
   if (blocks.length === 0) return null;
 
   let last = blocks[blocks.length - 1];
+
   if (!insideGuideText(root, range.endContainer)) {
     // A paragraph triple-click can end at the start of a badge or footer.
     if (
@@ -148,6 +161,7 @@ export function anchorFromSelection(
 
     const tail = range.cloneRange();
     tail.setStartAfter(last);
+
     if (tail.toString() !== "") return null;
   }
 
@@ -165,6 +179,7 @@ export function anchorFromSelection(
     last = blocks[blocks.length - 1];
     end = textOf(last).length;
   }
+
   if (blocks.length > 1 && !showsText(blocks[0], start, Infinity)) {
     blocks.shift();
     start = 0;
@@ -191,6 +206,7 @@ export function blockAnchor(
   index: number
 ): PassageAnchor | null {
   const content = blockContent(root, index);
+
   if (!content) return null;
 
   const text = textOf(content);
@@ -214,11 +230,14 @@ export function blocksAnchor(
   end: number
 ): PassageAnchor | null {
   if (start === end) return blockAnchor(root, start);
+
   const blocks = blockRange(root, { start_block: start, end_block: end });
+
   if (!blocks) return null;
 
   const last = blocks[blocks.length - 1];
   const endOffset = textOf(last).length;
+
   return {
     kind: "passage",
     start_block: start,
@@ -238,7 +257,9 @@ function blockRange(
 
   for (let i = anchor.start_block; i <= anchor.end_block; i++) {
     const content = blockContent(root, i);
+
     if (!content) return null;
+
     blocks.push(content);
   }
 
@@ -250,10 +271,12 @@ function blockRange(
 // holds. Store a digest of the block text to catch that edit.
 export function anchorHolds(root: HTMLElement, anchor: PassageAnchor) {
   const blocks = blockRange(root, anchor);
+
   if (!blocks) return false;
 
   if (anchor.kind === "block") {
     const text = textOf(blocks[0]);
+
     return (
       blocks.length === 1 &&
       text.length === anchor.end_offset &&
@@ -282,6 +305,7 @@ export function guideTextRanges(
   anchor: PassageAnchor
 ): Array<Range> {
   const blocks = blockRange(root, anchor);
+
   if (!blocks) return [];
 
   const last = blocks.length - 1;
@@ -293,6 +317,7 @@ export function guideTextRanges(
     return [];
 
   const ranges: Array<Range> = [];
+
   for (const [i, content] of blocks.entries()) {
     const from = i === 0 ? anchor.start_offset : 0;
     const to = i === last ? anchor.end_offset : Infinity;
@@ -301,6 +326,7 @@ export function guideTextRanges(
       const range = root.ownerDocument.createRange();
       range.setStart(node, start);
       range.setEnd(node, end);
+
       ranges.push(range);
     }
   }

@@ -40,6 +40,7 @@ export function StyleSelector() {
   useEffect(() => {
     const savedBase = document.documentElement.dataset.demoBase;
     setBase(savedBase === "14" || savedBase === "16" ? savedBase : "18");
+
     const savedFace = document.documentElement.dataset.demoFont;
     setFace(isFace(savedFace) ? savedFace : "instrument");
   }, []);
@@ -56,12 +57,14 @@ export function StyleSelector() {
   function selectBase(next: Base) {
     document.documentElement.dataset.demoBase = next;
     setBase(next);
+
     savePreference("base", next);
   }
 
   function selectFace(next: Face) {
     document.documentElement.dataset.demoFont = next;
     setFace(next);
+
     savePreference("font", next);
   }
 

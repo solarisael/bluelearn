@@ -28,6 +28,7 @@ export const Route = createFileRoute("/review/$caseId")({
       // The API decides who may read a case, so treat a refusal as a dead link
       if (err instanceof ApiError && (err.status === 403 || err.status === 404))
         throw notFound();
+
       throw err;
     }
   },

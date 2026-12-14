@@ -142,9 +142,11 @@ export const StepperActionHeader = ({
   const toggleAddGuideNodeModal = () =>
     setOpenAddGuideNodeModal((open) => !open);
   const handleSubmit = () => setShowSubmitModal(!showSubmitModal);
+
   const submit = () => {
     if (confirmBeforePublish) {
       handleSubmit();
+
       return;
     }
 
@@ -169,7 +171,9 @@ export const StepperActionHeader = ({
 
   const saveDraft = async () => {
     if (!onSaveDraft) return;
+
     const didSave = await onSaveDraft();
+
     if (didSave === false) return;
 
     // a new draft may now exist locally, refresh the count

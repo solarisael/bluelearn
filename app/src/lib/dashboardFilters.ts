@@ -62,6 +62,7 @@ const NOTHING: HoursLeft = { from: 0, before: 0 };
 
 function hoursLeft(key: string, filters: DashboardFilters): HoursLeft | null {
   const mode = filterText(filters[key]);
+
   if (mode !== "custom") return timeLeftPresets[mode] ?? null;
 
   const min = filterText(filters[`${key}.min`]).trim();
@@ -85,19 +86,24 @@ function localDayStart(day: string, offset = 0) {
 
 function searchFilters(search: DashboardSearch): DashboardFilters {
   const filters: DashboardFilters = {};
+
   for (const [key, value] of Object.entries(search)) {
     if (key !== "page" && typeof value !== "number") filters[key] = value;
   }
+
   return filters;
 }
 
 // URL equality uses JSON keys; normalize empty values and key order before comparison.
 function cleanFilters(filters: DashboardFilters): DashboardFilters {
   const clean: DashboardFilters = {};
+
   for (const key of Object.keys(filters).sort()) {
     const value = filters[key];
+
     if (Array.isArray(value) ? value.length > 0 : value) clean[key] = value;
   }
+
   return clean;
 }
 
@@ -105,6 +111,7 @@ export function parseDashboardSearch(
   raw: Record<string, unknown>
 ): DashboardSearch {
   const search: DashboardSearch = {};
+
   for (const [key, value] of Object.entries(raw)) {
     if (key === "page") {
       const page = Number(value);
@@ -116,6 +123,7 @@ export function parseDashboardSearch(
       search[key] = String(value);
     }
   }
+
   return search;
 }
 
@@ -151,6 +159,7 @@ export function dashboardQuery(
       }
     } else if (kind === "choice") {
       const picked = filters[key];
+
       if (Array.isArray(picked) && picked.length > 0) {
         query[key] = picked.map((choice) =>
           choice === noneOption ? "none" : choice
@@ -158,6 +167,7 @@ export function dashboardQuery(
       }
     } else {
       const text = filterText(filters[key]).trim();
+
       if (text) query[key] = text;
     }
   }
@@ -165,6 +175,7 @@ export function dashboardQuery(
   const sortBy = filterText(filters.sortBy);
   const direction = filterText(filters.sortDirection);
   const sortable = columns.some((column) => column.key === sortBy);
+
   if (sortable && (direction === "asc" || direction === "desc")) {
     query.sortBy = sortBy;
     query.sortDirection = direction;
@@ -189,6 +200,7 @@ export function useDashboardSearch(
   // An echoed local commit must not overwrite newer typing; only external search changes replace filters.
   useEffect(() => {
     if (urlKey === committedKey.current) return;
+
     committedKey.current = urlKey;
     setFilters(JSON.parse(urlKey) as DashboardFilters);
   }, [urlKey]);
@@ -196,12 +208,14 @@ export function useDashboardSearch(
   useEffect(() => {
     const clean = cleanFilters(filters);
     const key = JSON.stringify(clean);
+
     if (key === committedKey.current) return;
 
     const timer = setTimeout(() => {
       committedKey.current = key;
       latestCommit.current(clean);
     }, 300);
+
     return () => clearTimeout(timer);
   }, [filters]);
 

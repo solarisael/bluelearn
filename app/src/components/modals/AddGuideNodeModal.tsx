@@ -50,6 +50,7 @@ export const AddGuideNodeModal = ({
 
   useEffect(() => {
     if (!open) return;
+
     setMode("existing");
     setSelectedGuideIds([]);
     setSelectedWithPrereqIds([]);
@@ -109,7 +110,9 @@ export const AddGuideNodeModal = ({
 
   const handleAdd = () => {
     if (!canAdd) return;
+
     onAdd(chosenNodes(), { pullPrerequisitesFor: selectedWithPrereqIds });
+
     onOpenChange(false);
   };
 

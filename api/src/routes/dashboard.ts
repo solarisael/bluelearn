@@ -74,6 +74,7 @@ export const dashboardRouter = new Hono<HonoEnv>()
     validate("json", manageSubjectsSchema),
     async (c) => {
       await manageSubjects(c.get("supabase"), c.req.valid("json"));
+
       return c.json({ success: true }, 200);
     }
   )
@@ -92,6 +93,7 @@ export const dashboardRouter = new Hono<HonoEnv>()
     async (c) => {
       const { id } = c.req.valid("param");
       const status = await getUserStatus(c.get("supabase"), id);
+
       return c.json({ status }, 200);
     }
   )
@@ -114,6 +116,7 @@ export const dashboardRouter = new Hono<HonoEnv>()
       const { id } = c.req.valid("param");
       const { status } = c.req.valid("json");
       const data = await markUserStatus(c.get("supabase"), id, status);
+
       return c.json({ data }, 200);
     }
   )
@@ -134,6 +137,7 @@ export const dashboardRouter = new Hono<HonoEnv>()
     async (c) => {
       const { id, roleName } = c.req.valid("param");
       await addRole(c.get("supabase"), id, roleName);
+
       return c.json({ success: true }, 200);
     }
   )
@@ -154,6 +158,7 @@ export const dashboardRouter = new Hono<HonoEnv>()
     async (c) => {
       const { id, roleName } = c.req.valid("param");
       await removeRole(c.get("supabase"), id, roleName);
+
       return c.json({ success: true }, 200);
     }
   )
@@ -175,6 +180,7 @@ export const dashboardRouter = new Hono<HonoEnv>()
         c.get("supabase"),
         c.req.valid("query")
       );
+
       return c.json(page, 200);
     }
   )
@@ -196,6 +202,7 @@ export const dashboardRouter = new Hono<HonoEnv>()
         c.get("supabase"),
         c.req.valid("query")
       );
+
       return c.json(page, 200);
     }
   )
@@ -220,6 +227,7 @@ export const dashboardRouter = new Hono<HonoEnv>()
         c.get("supabase"),
         c.req.valid("query")
       );
+
       return c.json(page, 200);
     }
   )
@@ -240,6 +248,7 @@ export const dashboardRouter = new Hono<HonoEnv>()
     async (c) => {
       const { id } = c.req.valid("param");
       await suspendUser(c.get("supabase"), id);
+
       return c.json({ success: true }, 200);
     }
   )
@@ -263,6 +272,7 @@ export const dashboardRouter = new Hono<HonoEnv>()
     async (c) => {
       const { id } = c.req.valid("param");
       await unsuspendUser(c.get("supabase"), id);
+
       return c.json({ success: true }, 200);
     }
   )
@@ -286,6 +296,7 @@ export const dashboardRouter = new Hono<HonoEnv>()
     async (c) => {
       const { id, panel_id } = c.req.valid("param");
       await reassignPanelMember(c.get("supabase"), id, panel_id);
+
       return c.json({ success: true }, 200);
     }
   );

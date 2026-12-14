@@ -178,6 +178,7 @@ function ContributePage() {
         .then(() =>
           navigate({ to: "/todos", search: { page: 1 }, replace: true })
         );
+
       return;
     }
 

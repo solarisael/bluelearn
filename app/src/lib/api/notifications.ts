@@ -37,6 +37,7 @@ export async function listNotifications(
     },
     { init: { signal } }
   );
+
   await assertOk(res);
 
   return res.json();
@@ -48,14 +49,17 @@ export async function getUnreadNotificationCount({
   const res = await notifications["unread-count"].$get(undefined, {
     init: { signal },
   });
+
   await assertOk(res);
 
   const { count } = await res.json();
+
   return count;
 }
 
 export async function markNotificationRead(id: string) {
   const res = await notifications[":id"].read.$post({ param: { id } });
+
   await assertOk(res);
 }
 
@@ -65,6 +69,7 @@ export async function markAllNotificationsRead(
   const res = await notifications["read-all"].$post({
     json: category ? { category } : {},
   });
+
   await assertOk(res);
 }
 
@@ -74,9 +79,11 @@ export async function getNotificationPreferences({
   const res = await notifications.preferences.$get(undefined, {
     init: { signal },
   });
+
   await assertOk(res);
 
   const { preferences } = await res.json();
+
   return preferences;
 }
 
@@ -88,5 +95,6 @@ export async function setNotificationPreference(
     param: { type },
     json: { enabled },
   });
+
   await assertOk(res);
 }

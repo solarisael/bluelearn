@@ -45,9 +45,11 @@ export async function getUserStatus(supabase: DB, userId: string) {
 
   if (error) {
     console.error(error);
+
     if (error.code === "PGRST116") {
       throw new ServiceError("Could not fetch status: User not found.", 404);
     }
+
     throw new ServiceError("Failed to fetch user status.", 500);
   }
 
@@ -189,11 +191,13 @@ function filterTable<B extends TableRequest<B>>(
       : typeof value === "string"
         ? [value]
         : [];
+
     if (picked.length === 0) continue;
 
     // "none" means no status for a choice column and no roles for `roles`.
     const known = picked.filter((choice) => choice !== "none").join(",");
     const matches: string[] = [];
+
     if (known) {
       matches.push(
         kind === "roles" ? `${column}.ov.{${known}}` : `${column}.in.(${known})`
@@ -202,6 +206,7 @@ function filterTable<B extends TableRequest<B>>(
     if (picked.includes("none")) {
       matches.push(kind === "roles" ? `${column}.eq.{}` : `${column}.is.null`);
     }
+
     request = request.or(matches.join(","));
   }
 
@@ -227,6 +232,7 @@ async function fetchTablePage<B extends TableRequest<B>>(
     sortColumn,
     { ascending, nullsFirst: false }
   );
+
   for (const column of tiebreakers) {
     request = request.order(column, { ascending: true, nullsFirst: false });
   }
@@ -239,10 +245,12 @@ async function fetchTablePage<B extends TableRequest<B>>(
   // PostgREST answers 416 (PGRST103) when the offset is past the last row.
   if (error?.code === "PGRST103") {
     const counted = await filterTable(select({ head: true }), columns, query);
+
     if (counted.error) {
       console.error(counted.error);
       throw new ServiceError(failure, 500);
     }
+
     return { rows: [] as Awaited<B>["data"], total: counted.count ?? 0 };
   }
   if (error) {
@@ -258,6 +266,7 @@ export async function requireSubjectManager(supabase: DB) {
     supabase.rpc("has_role", { check_role: "admin" }),
     supabase.rpc("has_role", { check_role: "lead-verifier" }),
   ]);
+
   if (roles.some(({ error }) => error))
     throw new ServiceError("Unable to check subject permissions", 500);
   if (!roles.some(({ data }) => data))
@@ -289,6 +298,7 @@ export async function fetchSubjectsTable(
     ["id"],
     "Failed to load subjects"
   );
+
   return {
     data: (rows ?? []).map(({ created_at, ...row }) => ({
       ...row,
@@ -306,6 +316,7 @@ export async function manageSubjects(supabase: DB, input: ManageSubjectsInput) {
     p_name: input.name,
     p_summary: input.summary ?? "",
   });
+
   if (!error) return;
   if (error.code === "42501")
     throw new ServiceError(
@@ -318,6 +329,7 @@ export async function manageSubjects(supabase: DB, input: ManageSubjectsInput) {
       409
     );
   if (error.code === "23514") throw new ServiceError(error.message, 400);
+
   console.error(error);
   throw new ServiceError(
     "Unable to save subjects. Refresh the table before trying again.",

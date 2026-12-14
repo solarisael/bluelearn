@@ -100,8 +100,10 @@ const Context = createContext<AnnotationsContext | null>(null);
 
 export function useReviewAnnotations() {
   const value = useContext(Context);
+
   if (!value)
     throw new Error("useReviewAnnotations needs a ReviewAnnotationsProvider");
+
   return value;
 }
 
@@ -112,6 +114,7 @@ export function useOptionalReviewAnnotations() {
 
 export function draftKey(draft: Draft) {
   const { anchor } = draft;
+
   return `${draft.mode}:${anchor.kind}:${anchor.start_block}:${anchor.start_offset}:${anchor.end_block}:${anchor.end_offset}`;
 }
 
@@ -163,6 +166,7 @@ export const ReviewAnnotationsProvider = ({
       })
       .catch((err: Error) => {
         if (err.name === "AbortError") return;
+
         setError(err.message || "Could not load review comments.");
       });
 
@@ -180,8 +184,10 @@ export const ReviewAnnotationsProvider = ({
     if (!viewerExpiresAt) return;
 
     const remaining = new Date(viewerExpiresAt).getTime() - Date.now();
+
     if (remaining <= 0) {
       setSeatExpired(true);
+
       return;
     }
 
@@ -189,6 +195,7 @@ export const ReviewAnnotationsProvider = ({
       () => setSeatExpired(true),
       Math.min(remaining, 2 ** 31 - 1)
     );
+
     return () => clearTimeout(timer);
   }, [viewerExpiresAt]);
 
@@ -218,6 +225,7 @@ export const ReviewAnnotationsProvider = ({
   useEffect(
     () => () => {
       if (typeof CSS === "undefined" || !("highlights" in CSS)) return;
+
       CSS.highlights.delete("review-passage-draft");
     },
     []
@@ -271,12 +279,15 @@ export const ReviewAnnotationsProvider = ({
       flushSync(() => {
         setExpanded((prev) => {
           const next = new Set(prev);
+
           if (!next.delete(id)) next.add(id);
+
           return next;
         });
       });
       document.getElementById(badgeId(id))?.focus({ preventScroll: true });
     };
+
     if (
       "startViewTransition" in document &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -316,6 +327,7 @@ export const ReviewAnnotationsProvider = ({
     try {
       setData(await getReviewAnnotations(caseId));
       setError(null);
+
       return true;
     } catch (err) {
       setError(
@@ -323,6 +335,7 @@ export const ReviewAnnotationsProvider = ({
           ? err.message
           : "Could not load review comments."
       );
+
       return false;
     }
   }, [caseId]);
@@ -334,6 +347,7 @@ export const ReviewAnnotationsProvider = ({
 
   useLayoutEffect(() => {
     const target = focusAfterPlacement.current;
+
     if (!placement || target === null) return;
 
     focusAfterPlacement.current = null;
@@ -418,6 +432,7 @@ export const ReviewAnnotationsProvider = ({
         document.getElementById(badgeId(threadId)) ??
         document.getElementById(cardId(threadId)) ??
         place;
+
       if (!(await refresh())) focusAfterPlacement.current = null;
     },
     [caseId, refresh]

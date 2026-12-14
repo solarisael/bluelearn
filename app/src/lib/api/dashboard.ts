@@ -15,12 +15,15 @@ export async function fetchSubjectsTable(
   { signal }: FetchOptions = {}
 ) {
   const res = await dashboard.subjects.$get({ query }, { init: { signal } });
+
   await assertOk(res);
+
   return res.json();
 }
 
 export async function manageSubjects(input: ManageSubjectsInput) {
   const res = await dashboard.subjects.manage.$post({ json: input });
+
   await assertOk(res);
 }
 
@@ -48,6 +51,7 @@ export async function getUserStatus(id: string, { signal }: FetchOptions = {}) {
   );
 
   await assertOk(res);
+
   const { status } = await res.json();
 
   return status;
@@ -92,6 +96,7 @@ export async function setUserStatus(
   );
 
   await assertOk(res);
+
   const { data: newStatus } = await res.json();
 
   return newStatus;
@@ -136,6 +141,7 @@ export async function fetchRoleTable(
   const res = await dashboard.roles.$get({ query }, { init: { signal } });
 
   await assertOk(res);
+
   return res.json();
 }
 
@@ -146,6 +152,7 @@ export async function fetchMembersTable(
   const res = await dashboard.members.$get({ query }, { init: { signal } });
 
   await assertOk(res);
+
   return res.json();
 }
 
@@ -156,6 +163,7 @@ export async function fetchAssignmentsTable(
   const res = await dashboard.assignments.$get({ query }, { init: { signal } });
 
   await assertOk(res);
+
   return res.json();
 }
 

@@ -170,6 +170,7 @@ const objectiveGraphFromSnapshot = (
   const guideEdges = snapshot.raw_edges.flatMap((e) => {
     const source = nodeIdByBaseId.get(e.from_id);
     const target = nodeIdByBaseId.get(e.to_id);
+
     if (!source || !target) return [];
     if (drawnIds.has(drawnEdgeId(source, target))) return [];
 
@@ -283,6 +284,7 @@ export default function ContributionFlow({
 
       if (storedGuides.length === 0) {
         setGuideContData([createMultiGuide()]);
+
         return;
       }
 
@@ -296,6 +298,7 @@ export default function ContributionFlow({
     }
 
     window.addEventListener("existingDraftsAdded", handleUpdate);
+
     return () =>
       window.removeEventListener("existingDraftsAdded", handleUpdate);
   }, []);
@@ -545,6 +548,7 @@ function Inner({
     if (draftId) {
       return draftId;
     }
+
     return null;
   });
 
@@ -708,6 +712,7 @@ function Inner({
           setRevisionId(null);
           toast.error("Could not load draft");
         });
+
       return;
     }
 
@@ -924,6 +929,7 @@ function Inner({
   const [, rerenderAfterAdopt] = useState(0);
   useEffect(() => {
     if (!adoptedRef.current) return;
+
     adoptedRef.current = false;
     storeContributionDraft(
       "objective",
@@ -976,6 +982,7 @@ function Inner({
         body: Parameters<typeof updateObjectiveRevision>[1]
       ) => {
         const saved = await updateObjectiveRevision(id, body);
+
         if (sendsGraph) adoptSaved(saved);
       };
 
@@ -1049,6 +1056,7 @@ function Inner({
     // variant
     if (revisionId) {
       await updateRevision(revisionId, variantDraftFields());
+
       return revisionId;
     }
 
@@ -1063,6 +1071,7 @@ function Inner({
       )
         .then((id) => {
           setRevisionId(id);
+
           return id;
         })
         .finally(() => {
@@ -1090,6 +1099,7 @@ function Inner({
       return url;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not upload image");
+
       throw e;
     }
   };
@@ -1285,6 +1295,7 @@ function Inner({
     const newGuide = createMultiGuide();
     setGuideContData([newGuide]);
     setActiveGuideId(newGuide.localDraftId);
+
     onPublished?.();
   };
 

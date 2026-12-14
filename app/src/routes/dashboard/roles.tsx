@@ -61,6 +61,7 @@ function RouteComponent() {
 
   const handleToggleAFK = async () => {
     setSubmittingChange(true);
+
     try {
       await Promise.all(
         [...selectedIds].map((id) =>
@@ -70,8 +71,10 @@ function RouteComponent() {
           )
         )
       );
+
       setSelectedIds(new Set());
       await router.invalidate();
+
       toast.info("Successfully toggled AFK status for user(s)!");
     } catch (err) {
       toast.error("Could not toggle AFK for one or more users.");
@@ -82,10 +85,13 @@ function RouteComponent() {
 
   const handleAddRole = async () => {
     setSubmittingChange(true);
+
     try {
       await Promise.all([...selectedIds].map((id) => addRole(id, changeRole)));
+
       setSelectedIds(new Set());
       await router.invalidate();
+
       toast.info('Successfully added role "' + changeRole + '" to user(s)!');
     } catch (err) {
       toast.error(
@@ -98,12 +104,15 @@ function RouteComponent() {
 
   const handleRemoveRole = async () => {
     setSubmittingChange(true);
+
     try {
       await Promise.all(
         [...selectedIds].map((id) => removeRole(id, changeRole))
       );
+
       setSelectedIds(new Set());
       await router.invalidate();
+
       toast.info(
         'Successfully removed role "' + changeRole + '" from user(s)!'
       );

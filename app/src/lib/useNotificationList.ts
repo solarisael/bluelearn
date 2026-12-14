@@ -83,6 +83,7 @@ export function useNotificationList(initialView = FILTER_VIEWS[0]) {
             ...result.notifications.filter((item) => !seen.has(item.id)),
           ];
         });
+
         setPage(nextPage);
         setHasMore(nextPage * PAGE_SIZE < result.total);
       } catch (error) {

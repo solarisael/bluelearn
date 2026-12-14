@@ -32,6 +32,7 @@ export const supabaseMiddleware =
 
     if (token) {
       const { error } = await supabase.auth.getClaims(token);
+
       if (error) return c.json({ error: "Invalid or expired token" }, 401);
     }
 
@@ -45,13 +46,16 @@ export const getAuthenticatedUser = async (c: Context) => {
     data: { user },
     error,
   } = await supabase.auth.getUser();
+
   return { user, error: error?.message ?? null };
 };
 
 // Route guard: 401s unauthenticated requests before the handler runs.
 export const requireUser: MiddlewareHandler<HonoEnv> = async (c, next) => {
   const { user } = await getAuthenticatedUser(c);
+
   if (!user) return c.json({ error: "Unauthorized" }, 401);
+
   c.set("user", user);
   await next();
 };
@@ -72,12 +76,14 @@ export const requireUnsuspendedUser: MiddlewareHandler<HonoEnv> = async (
     if (error) console.error(error);
     return c.json({ error: "Unable to verify account status" }, 500);
   }
+
   if (data.is_suspended) {
     return c.json(
       { error: "Suspended users cannot create or edit guides." },
       403
     );
   }
+
   await next();
 };
 

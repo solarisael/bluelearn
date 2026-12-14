@@ -131,6 +131,7 @@ export const ObjectiveDesign = ({
             const guideStillThere = graph.nodes.some(
               (n) => n.type === "guide" && n.guideBaseId === guide.guideBaseId
             );
+
             if (!guideStillThere) return graph;
 
             const added = addWalkthrough(graph, walkthrough);
@@ -223,6 +224,7 @@ const ObjectiveGraph = ({ graph, onGraphChange }: ObjectiveGraphProps) => {
           !onPrerequisiteSide(n.id) &&
           !onFollowUpSide(n.id);
         const isHovered = n.id === hoveredNodeId;
+
         return n.data.isDimmed === isDimmed && n.data.isHovered === isHovered
           ? n
           : { ...n, data: { ...n.data, isDimmed, isHovered } };
@@ -239,14 +241,17 @@ const ObjectiveGraph = ({ graph, onGraphChange }: ObjectiveGraphProps) => {
           const isLit = isPrerequisite || isFollowUp;
 
           let stroke = hoveredNodeId ? DIMMED_EDGE_COLOR : EDGE_COLOR;
+
           if (isPrerequisite) stroke = PREREQUISITE_EDGE_COLOR;
           else if (isFollowUp) stroke = FOLLOW_UP_EDGE_COLOR;
+
           const strokeWidth = isLit ? 3 : 2;
 
           const unchanged =
             e.style?.stroke === stroke &&
             e.style.strokeWidth === strokeWidth &&
             Boolean(e.animated) === isLit;
+
           return unchanged
             ? e
             : {
@@ -267,13 +272,16 @@ const ObjectiveGraph = ({ graph, onGraphChange }: ObjectiveGraphProps) => {
     onNodesChange(
       changes.map((change) => {
         if (change.type !== "position" || !change.position) return change;
+
         const slot = slotById.get(change.id);
+
         if (!slot) return change;
 
         const y = Math.min(
           Math.max(change.position.y, slot.y - ROW_SLACK),
           slot.y + ROW_SLACK
         );
+
         return { ...change, position: { ...change.position, y } };
       })
     );
@@ -291,6 +299,7 @@ const ObjectiveGraph = ({ graph, onGraphChange }: ObjectiveGraphProps) => {
   const connect = (source: string, target: string, base = graph) => {
     const cut = edgesCutByConnecting(base, source, target);
     onGraphChange?.(connectNodes(base, source, target));
+
     if (cut.length === 0) return;
 
     const titleOf = (id: string) =>
@@ -333,6 +342,7 @@ const ObjectiveGraph = ({ graph, onGraphChange }: ObjectiveGraphProps) => {
       .elementFromPoint(point.clientX, point.clientY)
       ?.closest<HTMLElement>(".react-flow__node");
     const cardId = card?.dataset.id;
+
     if (!cardId || cardId === fromNode.id) return;
 
     if (fromHandle.type === "source") connectOrReattach(fromNode.id, cardId);
@@ -434,6 +444,7 @@ function toFlowNodes(
       isHovered: false,
       isDimmed: false,
     };
+
     if (isRequest) data.summary = node.summary;
 
     return {
@@ -466,6 +477,7 @@ export function upstreamAndDownstream(
   const walk = (from: "source" | "target", to: "source" | "target") => {
     const reached = new Set<string>();
     const queue = [hoveredId];
+
     while (queue.length > 0) {
       const current = queue.shift()!;
       for (const edge of edges)
@@ -476,6 +488,7 @@ export function upstreamAndDownstream(
     }
 
     reached.delete(hoveredId);
+
     return reached;
   };
 

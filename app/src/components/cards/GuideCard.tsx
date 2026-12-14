@@ -76,6 +76,7 @@ export const GuideCard = ({ guide, to, origin, search }: PropTypes) => {
           {(guide.tags ?? []).map((tag) => {
             const slug = typeof tag === "string" ? tag : tag.slug;
             const name = typeof tag === "string" ? tag : tag.name;
+
             return (
               <Badge
                 key={slug}
@@ -93,9 +94,11 @@ export const GuideCard = ({ guide, to, origin, search }: PropTypes) => {
       )}
     </Card>
   );
+
   if (!to) {
     return card;
   }
+
   return (
     <Link
       to={to}

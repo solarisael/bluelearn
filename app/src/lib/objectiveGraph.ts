@@ -24,8 +24,10 @@ export function buildObjectiveGraph(
 ) {
   const edges: Array<GraphEdge> = [];
   const seenEdges = new Set<string>();
+
   for (const { from_node_id, to_node_id } of snapshot.drawn_edges) {
     const key = `${from_node_id}->${to_node_id}`;
+
     if (seenEdges.has(key)) continue;
 
     seenEdges.add(key);
@@ -113,6 +115,7 @@ function prerequisiteDepths(ids: Array<string>, edges: Array<GraphEdge>) {
 
       const count = remaining.get(dependent)! - 1;
       remaining.set(dependent, count);
+
       if (count === 0) ready.push(dependent);
     }
   }

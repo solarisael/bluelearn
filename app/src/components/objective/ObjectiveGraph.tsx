@@ -51,6 +51,7 @@ export function useObjectiveSelection(
 
   const select = (id: string | null) => {
     setSelectedId(id);
+
     if (id !== null && isTarget(id)) setChosenTargetId(id);
   };
 
@@ -95,6 +96,7 @@ export function ObjectiveGraph({
     };
 
     window.addEventListener("keydown", onKeyDown);
+
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isFullscreen]);
 
