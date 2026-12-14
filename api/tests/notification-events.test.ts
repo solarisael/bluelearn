@@ -1037,6 +1037,7 @@ describe("review deadline sweeps", () => {
     expect(await notifications(member.token)).toEqual([]);
 
     await deadlineSweep();
+
     expect(await notifications(member.token)).toEqual([
       expect.objectContaining({ type: "review_deadline" }),
     ]);

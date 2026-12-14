@@ -36,6 +36,7 @@ async function curatorDraft() {
     status: "draft",
     title: `Objective ${crypto.randomUUID().slice(0, 8)}`,
   });
+
   return { curator, objective, revision };
 }
 
@@ -61,8 +62,11 @@ async function rollback(revisionId: string, token: string) {
     jsonAuth(token, "POST", { revision_id: revisionId }),
     env
   );
+
   expect(res.status).toBe(201);
+
   const { revision_id } = (await res.json()) as { revision_id: string };
+
   return revision_id;
 }
 
@@ -74,7 +78,9 @@ async function snapshotOf(revisionId: string, token: string) {
   );
   expect(res.status).toBe(200);
   await expectToMatchSpec(res, "GET", "/objective-revisions/{id}");
+
   const body = (await res.json()) as { snapshot: Snapshot };
+
   return body.snapshot;
 }
 
@@ -85,6 +91,7 @@ async function statusOf(revisionId: string) {
     .eq("id", revisionId)
     .single()
     .throwOnError();
+
   return data.status;
 }
 
@@ -94,7 +101,9 @@ async function drawnDraft(graph: {
 }) {
   const draft = await curatorDraft();
   const drawn = await patch(draft.revision.id, draft.curator.token, { graph });
+
   expect(drawn.status).toBe(200);
+
   return draft;
 }
 
@@ -109,6 +118,7 @@ async function draftWithRequest() {
     ],
     edges: [{ from_node_id: requestNodeId, to_node_id: goalId }],
   });
+
   return { ...draft, goal, requestNodeId };
 }
 
@@ -124,6 +134,7 @@ async function draftWithGuideEdge() {
     ],
     edges: [{ from_node_id: fromId, to_node_id: toId }],
   };
+
   return { from, to, graph };
 }
 
@@ -190,18 +201,23 @@ describe("POST /objective-revisions/{id}/publish request nodes", () => {
     });
 
     const res = await publish(revision.id, curator.token);
+
     expect(res.status).toBe(409);
     expect(await statusOf(revision.id)).toBe("draft");
   });
 
   it("still 409s a draft whose base is no longer live", async () => {
     const { curator, revision } = await draftWithRequest();
+
     expect((await publish(revision.id, curator.token)).status).toBe(200);
+
     const first = await rollback(revision.id, curator.token);
     const second = await rollback(revision.id, curator.token);
+
     expect((await publish(first, curator.token)).status).toBe(200);
 
     const res = await publish(second, curator.token);
+
     expect(res.status).toBe(409);
   });
 
@@ -210,6 +226,7 @@ describe("POST /objective-revisions/{id}/publish request nodes", () => {
     const goal = await createPublishedGuide();
 
     const res = await publish(revision.id, curator.token);
+
     expect(res.status).toBe(400);
     expect(await statusOf(revision.id)).toBe("draft");
 
@@ -267,13 +284,16 @@ async function edgesFrom(baseId: string) {
     .select("to_guide_base_id")
     .eq("from_guide_base_id", baseId)
     .throwOnError();
+
   return data.map((e) => e.to_guide_base_id);
 }
 
 async function requestIdOf(revisionId: string, nodeId: string, token: string) {
   const snapshot = await snapshotOf(revisionId, token);
   const node = snapshot.nodes.find((n) => n.id === nodeId);
+
   expect(node?.request_id).toEqual(expect.any(String));
+
   return node!.request_id!;
 }
 

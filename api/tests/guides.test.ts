@@ -51,6 +51,7 @@ describe("GET /guides", () => {
 describe("POST /guides", () => {
   it("401s without a token", async () => {
     const res = await app.request("/guides", { method: "POST" }, env);
+
     expect(res.status).toBe(401);
     await expectToMatchSpec(res, "POST", "/guides");
   });
@@ -369,13 +370,17 @@ describe("GET /guides/{slug}/walkthrough", () => {
     const laterFollowUp = await createPublishedGuide();
     await createPrerequisite(target.base.id, followUp.base.id);
     await createPrerequisite(followUp.base.id, laterFollowUp.base.id);
+
     const res = await app.request(
       `/guides/${target.base.slug}/walkthrough?followUpDepth=${depth}`,
       {},
       env
     );
+
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as { nodes: Array<{ id: string }> };
+
     expect(body.nodes.map((node) => node.id).sort()).toEqual(
       (depth === 0
         ? [target.base.id]
@@ -383,29 +388,7 @@ describe("GET /guides/{slug}/walkthrough", () => {
       ).sort()
     );
   });
-  it.each([0, 2])(
-    "supports an explicit follow-up depth of %i",
-    async (depth) => {
-      const target = await createPublishedGuide();
-      const followUp = await createPublishedGuide();
-      const laterFollowUp = await createPublishedGuide();
-      await createPrerequisite(target.base.id, followUp.base.id);
-      await createPrerequisite(followUp.base.id, laterFollowUp.base.id);
 
-      const { data, error } = await admin.rpc("compute_walkthrough", {
-        p_guide_base_id: target.base.id,
-        p_follow_up_depth: depth,
-      });
-      expect(error).toBeNull();
-      const body = data as { nodes: Array<{ id: string }> };
-      expect(body.nodes.map((node) => node.id).sort()).toEqual(
-        (depth === 0
-          ? [target.base.id]
-          : [target.base.id, followUp.base.id, laterFollowUp.base.id]
-        ).sort()
-      );
-    }
-  );
   it.each([
     { targetIndex: 101, depth: 0 },
     { targetIndex: 0, depth: undefined },
@@ -441,8 +424,11 @@ describe("GET /guides/{slug}/walkthrough", () => {
           p_guide_base_id: ids[targetIndex],
           p_follow_up_depth: depth,
         });
+
         expect(error).toBeNull();
+
         const body = data as { nodes: Array<{ id: string; level: number }> };
+
         expect(body.nodes.map((node) => node.id)).toEqual(ids);
         expect(body.nodes.map((node) => node.level)).toEqual(
           ids.map((_, index) => index + 1)

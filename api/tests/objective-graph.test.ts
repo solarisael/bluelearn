@@ -38,6 +38,7 @@ async function curatorDraft() {
     author_id: curator.userId,
     status: "draft",
   });
+
   return { curator, revision };
 }
 
@@ -57,7 +58,9 @@ async function snapshotOf(revisionId: string, token: string) {
   );
   expect(res.status).toBe(200);
   await expectToMatchSpec(res, "GET", "/objective-revisions/{id}");
+
   const body = (await res.json()) as { snapshot: Snapshot };
+
   return body.snapshot;
 }
 
@@ -72,8 +75,11 @@ async function draftWithTarget() {
       edges: [],
     },
   });
+
   expect(seeded.status).toBe(200);
+
   const [goalNode] = (await snapshotOf(revision.id, curator.token)).nodes;
+
   return { curator, revision, goal, goalNode };
 }
 
@@ -212,32 +218,25 @@ describe("PATCH /objective-revisions/{id} graph", () => {
     expect(targetBases(snapshot)).toEqual([goal.base.id]);
   });
 
-  it("makes the end of a drawn edge the only target", async () => {
-    const { curator, revision } = await curatorDraft();
-    const a = await createPublishedGuide();
-    const b = await createPublishedGuide();
-
-    const res = await patch(revision.id, curator.token, {
-      graph: guideGraph([a.base.id, b.base.id], [[0, 1]]),
-    });
-    expect(res.status).toBe(200);
-
-    const snapshot = await snapshotOf(revision.id, curator.token);
-    expect(targetBases(snapshot)).toEqual([b.base.id]);
-  });
-
   it("moves the target down a new edge and clears the old one's curation", async () => {
     const { curator, revision } = await curatorDraft();
     const a = await createPublishedGuide();
     const b = await createPublishedGuide();
     const c = await createPublishedGuide();
 
-    await patch(revision.id, curator.token, {
+    const initial = await patch(revision.id, curator.token, {
       graph: guideGraph([a.base.id, b.base.id], [[0, 1]]),
     });
+
+    expect(initial.status).toBe(200);
+
     const before = await snapshotOf(revision.id, curator.token);
+
+    expect(targetBases(before)).toEqual([b.base.id]);
+
     const aNode = before.nodes.find((n) => n.guide_base_id === a.base.id)!;
     const bNode = before.nodes.find((n) => n.guide_base_id === b.base.id)!;
+
     const curated = await patch(revision.id, curator.token, {
       targets: [
         {
@@ -247,8 +246,11 @@ describe("PATCH /objective-revisions/{id} graph", () => {
         },
       ],
     });
+
     expect(curated.status).toBe(200);
+
     const curatedSnap = await snapshotOf(revision.id, curator.token);
+
     expect(curatedSnap.nodes.find((n) => n.id === bNode.id)).toEqual(
       expect.objectContaining({ is_featured: true, target_position: 0 })
     );
@@ -266,6 +268,7 @@ describe("PATCH /objective-revisions/{id} graph", () => {
     expect(res.status).toBe(200);
 
     const after = await snapshotOf(revision.id, curator.token);
+
     expect(targetBases(after)).toEqual([c.base.id]);
     expect(after.nodes.find((n) => n.id === bNode.id)).toEqual(
       expect.objectContaining({
@@ -368,11 +371,13 @@ describe("PATCH /objective-revisions/{id} graph", () => {
     };
 
     const refused = await patch(revision.id, author.token, body);
+
     expect(refused.status).toBe(403);
     await expectToMatchSpec(refused, "PATCH", "/objective-revisions/{id}");
 
     await grantRole(author.userId, "curator");
     const accepted = await patch(revision.id, author.token, body);
+
     expect(accepted.status).toBe(200);
   });
 });

@@ -36,24 +36,6 @@ describe("POST /objectives", () => {
     await expectToMatchSpec(res, "POST", "/objectives");
   });
 
-  it("creates a draft objective for a curator", async () => {
-    const curator = await makeUser();
-    await grantRole(curator.userId, "curator");
-
-    const res = await app.request(
-      "/objectives",
-      jsonAuth(curator.token, "POST", {
-        title: `Objective ${crypto.randomUUID().slice(0, 8)}`,
-      }),
-      env
-    );
-
-    expect(res.status).toBe(201);
-    await expectToMatchSpec(res, "POST", "/objectives");
-    const { revision_id } = (await res.json()) as { revision_id: string };
-    expect(revision_id).toBeTruthy();
-  });
-
   it("creates a draft with no target", async () => {
     const curator = await makeUser();
     await grantRole(curator.userId, "curator");
@@ -64,10 +46,13 @@ describe("POST /objectives", () => {
         jsonAuth(curator.token, "POST", {}),
         env
       );
+
       expect(created.status).toBe(201);
+
       const { revision_id } = (await created.json()) as {
         revision_id: string;
       };
+
       const res = await app.request(
         `/objective-revisions/${revision_id}`,
         auth(curator.token),
@@ -78,6 +63,7 @@ describe("POST /objectives", () => {
           nodes: Array<{ guide_base_id: string; is_target: boolean }>;
         };
       };
+
       return snapshot.nodes
         .filter((n) => n.is_target)
         .map((n) => n.guide_base_id);

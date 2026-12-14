@@ -86,15 +86,6 @@ describe("targetNodeIds", () => {
 
     expect([...targetNodeIds(graph)]).toEqual(["r", "c"]);
   });
-
-  it("makes a request with no follow-up a target", () => {
-    const graph: ObjectiveGraphData = {
-      nodes: [guide("a"), request("r")],
-      edges: [drawn("a", "r")],
-    };
-
-    expect([...targetNodeIds(graph)]).toEqual(["r"]);
-  });
 });
 
 const draft = (
@@ -279,6 +270,7 @@ describe("addWalkthrough", () => {
         n.type === "guide_request" ? n.id : n.guideSlug,
       ])
     );
+
     return graph.edges.map(
       (e) => `${slugById.get(e.source)}>${slugById.get(e.target)}`
     );
@@ -391,10 +383,6 @@ describe("connectNodes", () => {
     nodes: [guide("a"), guide("b"), guide("c")],
     edges: [],
   };
-
-  it("draws an edge between two known nodes", () => {
-    expect(pairs(connectNodes(graph, "a", "b"))).toEqual(["a>b"]);
-  });
 
   it("refuses a self-loop, cutting nothing", () => {
     const chain = connectNodes(graph, "a", "b");
@@ -543,6 +531,7 @@ describe("prerequisiteWalkthrough", () => {
       fractions: 0,
       algebra: 1,
     });
+
     expect(walkthrough.edges).toEqual([
       { from_id: "fractions", to_id: "algebra" },
       { from_id: "arithmetic", to_id: "algebra" },

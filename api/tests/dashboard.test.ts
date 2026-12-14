@@ -45,7 +45,9 @@ async function createMember(username: string) {
     email_confirm: true,
     user_metadata: { username },
   });
+
   if (error) throw error;
+
   return data.user.id;
 }
 

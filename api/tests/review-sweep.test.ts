@@ -41,6 +41,7 @@ describe("Database Layer: Review Case Time Limits & Sweep", () => {
     const { data: caseId, error } = await admin.rpc("submit_guide_revision", {
       p_revision_id: revision.id,
     });
+
     expect(error).toBeNull();
     expect(caseId).toBeTruthy();
 
@@ -112,7 +113,9 @@ describe("Database Layer: Review Case Time Limits & Sweep", () => {
     const { data: sweepRes, error: sweepErr } = await admin.rpc(
       "sweep_expired_review_seats"
     );
+
     expect(sweepErr).toBeNull();
+
     const sweep = sweepRes as unknown as {
       replaced_count: number;
       assigned_count: number;
@@ -128,6 +131,7 @@ describe("Database Layer: Review Case Time Limits & Sweep", () => {
       .select("*")
       .eq("id", expiredSeat.id)
       .single();
+
     expect(updatedOldSeat?.status).toBe("replaced");
 
     // Verify new seat is assigned to the replacement verifier
@@ -143,6 +147,7 @@ describe("Database Layer: Review Case Time Limits & Sweep", () => {
 
     // Newly assigned seat should have assigned_at close to now
     const assignedTime = new Date(panelSeats![0].assigned_at).getTime();
+
     expect(Date.now() - assignedTime).toBeLessThan(10000);
   });
 
@@ -176,6 +181,7 @@ describe("Database Layer: Review Case Time Limits & Sweep", () => {
       .select("*")
       .eq("id", seat.id)
       .single();
+
     expect(checkSeat?.status).toBe("completed");
     expect(checkSeat?.expires_at).toBe(seat.expires_at);
   });
@@ -210,6 +216,7 @@ describe("Database Layer: Review Case Time Limits & Sweep", () => {
       .select("*")
       .eq("id", seat.id)
       .single();
+
     expect(checkSeat?.status).toBe("assigned");
     expect(checkSeat?.assigned_at).toBe(seat.assigned_at);
     expect(checkSeat?.expires_at).toBe(seat.expires_at);
@@ -246,6 +253,7 @@ describe("Database Layer: Review Case Time Limits & Sweep", () => {
       .select("member_id, status")
       .eq("panel_id", panel.id)
       .throwOnError();
+
     expect(waitingSeats).toEqual([
       { member_id: expiredVerifier.userId, status: "replaced" },
     ]);
@@ -263,6 +271,7 @@ describe("Database Layer: Review Case Time Limits & Sweep", () => {
       .eq("panel_id", panel.id)
       .eq("status", "assigned")
       .throwOnError();
+
     expect(panelSeats).toEqual([
       { member_id: newVerifier.userId, expires_at: null },
     ]);
@@ -304,6 +313,7 @@ describe("Database Layer: Review Case Time Limits & Sweep", () => {
       .eq("panel_id", panel.id)
       .eq("status", "assigned")
       .throwOnError();
+
     expect(panelSeats).toEqual([
       { member_id: oldest.userId, expires_at: null },
     ]);
@@ -404,11 +414,13 @@ describe("Database Layer: Review Case Time Limits & Sweep", () => {
         env
       );
       expect(res1.status).toBe(200);
+
       const body1 = (await res1.json()) as {
         viewer_seat_status: string;
         viewer_expires_at: string | null;
         panel: Array<{ member_id: string; expires_at: string | null }>;
       };
+
       expect(body1.viewer_expires_at).toBe(seat.expires_at);
       expect(body1.viewer_seat_status).toBe("assigned");
       expect(
@@ -428,7 +440,9 @@ describe("Database Layer: Review Case Time Limits & Sweep", () => {
         env
       );
       expect(res2.status).toBe(200);
+
       const body2 = (await res2.json()) as typeof body1;
+
       expect(body2.viewer_seat_status).toBe("completed");
       expect(body2.viewer_expires_at).toBe(body1.viewer_expires_at);
       expect(
@@ -478,9 +492,11 @@ describe("Database Layer: Review Case Time Limits & Sweep", () => {
     );
 
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as {
       decision: { decision: string; reasons: string[] };
     };
+
     expect(body.decision.decision).toBe("rejected");
     expect(body.decision.reasons).toEqual(["factual_error"]);
   });

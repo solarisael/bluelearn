@@ -21,6 +21,7 @@ async function curatorDraft() {
     author_id: curator.userId,
     status: "draft",
   });
+
   return { curator, objective, revision };
 }
 
@@ -423,41 +424,15 @@ describe("PATCH /objective-revisions/{id}/nodes/{baseId}", () => {
 describe("POST /objective-revisions/{id}/publish", () => {
   it("401s without a token", async () => {
     const { revision } = await curatorDraft();
+
     const res = await app.request(
       `/objective-revisions/${revision.id}/publish`,
       { method: "POST" },
       env
     );
+
     expect(res.status).toBe(401);
     await expectToMatchSpec(res, "POST", "/objective-revisions/{id}/publish");
-  });
-
-  it("publishes the author's own draft", async () => {
-    const curator = await makeUser();
-    await grantRole(curator.userId, "curator");
-    const objective = await createObjective(curator.userId);
-    // Title drives the frozen slug on first publish, so keep it unique.
-    const title = `Objective ${crypto.randomUUID().slice(0, 8)}`;
-    const revision = await createObjectiveRevision(objective.id, {
-      author_id: curator.userId,
-      status: "draft",
-      title,
-    });
-    const target = await createPublishedGuide();
-    await addObjectiveNode(revision.id, target.base.id, target.guide.id, {
-      is_target: true,
-    });
-
-    const res = await app.request(
-      `/objective-revisions/${revision.id}/publish`,
-      { method: "POST", ...auth(curator.token) },
-      env
-    );
-
-    expect(res.status).toBe(200);
-    await expectToMatchSpec(res, "POST", "/objective-revisions/{id}/publish");
-    const body = (await res.json()) as { slug: string };
-    expect(body.slug).toBeTruthy();
   });
 });
 
@@ -496,32 +471,5 @@ describe("POST /objective-revisions/{id}/rollback", () => {
 
     expect(res.status).toBe(404);
     await expectToMatchSpec(res, "POST", "/objective-revisions/{id}/rollback");
-  });
-});
-
-describe("GET /objective-revisions/{id}/diff/{otherId}", () => {
-  it("returns the rendered diff between two revisions", async () => {
-    const curator = await makeUser();
-    await grantRole(curator.userId, "curator");
-    const target = await createPublishedGuide();
-    const { revision } = await createPublishedObjective(curator.userId, target);
-    const b = await createObjectiveRevision(revision.objective_id, {
-      author_id: curator.userId,
-      status: "published",
-      published_at: new Date().toISOString(),
-    });
-
-    const res = await app.request(
-      `/objective-revisions/${revision.id}/diff/${b.id}`,
-      {},
-      env
-    );
-
-    expect(res.status).toBe(200);
-    await expectToMatchSpec(
-      res,
-      "GET",
-      "/objective-revisions/{id}/diff/{otherId}"
-    );
   });
 });

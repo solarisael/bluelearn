@@ -77,6 +77,7 @@ describe("buildObjectiveGraph", () => {
     expect(walkthrough.nodes.find((node) => node.id === "r1")?.summary).toBe(
       "Why r1 is needed"
     );
+
     expect(edgeKeys(walkthrough.edges)).toEqual(["r1->r2"]);
     expect(nodes.get("r2")).toEqual({
       guideSlug: null,
@@ -177,6 +178,7 @@ describe("buildObjectiveGraph", () => {
     expect(level("t2")).toBe(1);
 
     const shared = walkthrough.nodes.find((node) => node.id === "shared")!;
+
     expect(shared.summary).toBe("Published summary");
     expect(shared.duration_minutes).toBe(12);
   });

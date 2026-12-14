@@ -20,6 +20,7 @@ import { expectToMatchSpec } from "./openapi";
 describe("GET /me", () => {
   it("401s without a token", async () => {
     const res = await app.request("/me", {}, env);
+
     expect(res.status).toBe(401);
     await expectToMatchSpec(res, "GET", "/me");
   });
@@ -44,6 +45,7 @@ describe("GET /me", () => {
 describe("GET /me/drafts", () => {
   it("401s without a token", async () => {
     const res = await app.request("/me/drafts", {}, env);
+
     expect(res.status).toBe(401);
     await expectToMatchSpec(res, "GET", "/me/drafts");
   });
@@ -73,6 +75,7 @@ describe("GET /me/drafts", () => {
       guide_drafts: Array<{ revision_id: string; title: string }>;
     };
     const ids = body.guide_drafts.map((d) => d.revision_id);
+
     expect(ids).toContain(mine.id);
     expect(ids).not.toContain(theirs.id);
   });
@@ -284,6 +287,7 @@ describe("GET /profiles/{username}", () => {
       }>;
     };
     const row = body.activity.find((r) => r.revision_id === revision.id);
+
     expect(row).toBeDefined();
     expect(row?.subjects).toEqual(
       expect.arrayContaining([{ slug: subject.slug, name: subject.name }])
@@ -305,6 +309,7 @@ describe("GET /profiles/{username}", () => {
       }>;
     };
     const row = body.activity.find((r) => r.revision_id === revision.id);
+
     expect(row).toBeDefined();
     expect(row?.subjects).toEqual([]);
   });

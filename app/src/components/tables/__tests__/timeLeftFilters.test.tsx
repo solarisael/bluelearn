@@ -27,6 +27,7 @@ const columns: Array<DashboardColumn> = [
 
 const range = (filters: DashboardFilters) => {
   const params = dashboardQuery(columns, filters, now);
+
   return [params.time_left_from, params.time_left_to];
 };
 
@@ -188,12 +189,14 @@ it("clears deadline bounds when Any is selected", () => {
   openFilter();
 
   fireEvent.click(screen.getByRole("radio", { name: "< 1 hr" }));
+
   expect(readRenderedQuery()).toMatchObject({
     time_left_from: at(0),
     time_left_to: at(1),
   });
 
   fireEvent.click(screen.getByRole("radio", { name: "Any" }));
+
   expect(readRenderedQuery()).not.toHaveProperty("time_left_from");
   expect(readRenderedQuery()).not.toHaveProperty("time_left_to");
 });
@@ -209,6 +212,7 @@ it("sends custom decimal hours, alerts on reversed bounds and clears the range",
   fireEvent.change(screen.getByRole("spinbutton", { name: "Maximum hours" }), {
     target: { value: "0.5" },
   });
+
   expect(readRenderedQuery()).toMatchObject({
     time_left_from: at(0.5),
     time_left_to: justAfter(0.5),
@@ -217,6 +221,7 @@ it("sends custom decimal hours, alerts on reversed bounds and clears the range",
   fireEvent.change(screen.getByRole("spinbutton", { name: "Minimum hours" }), {
     target: { value: "2" },
   });
+
   expect(screen.getByRole("alert")).toBeDefined();
   expect(readRenderedQuery()).toMatchObject({
     time_left_from: at(0),
@@ -227,10 +232,12 @@ it("sends custom decimal hours, alerts on reversed bounds and clears the range",
   fireEvent.click(
     screen.getByRole("button", { name: "Clear Time Left filter" })
   );
+
   expect(readRenderedQuery()).not.toHaveProperty("time_left_from");
 
   openFilter();
   fireEvent.click(screen.getByRole("radio", { name: "Custom range" }));
+
   expect(
     screen.getByRole("spinbutton", { name: "Minimum hours" })
   ).toHaveProperty("value", "");
@@ -247,6 +254,7 @@ it("combines Time Left with another column", () => {
   fireEvent.change(screen.getByRole("searchbox"), {
     target: { value: "Algebra" },
   });
+
   expect(readRenderedQuery()).toMatchObject({
     title: "Algebra",
     time_left_from: at(0),

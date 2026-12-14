@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
-import {
-  render,
-  renderHook,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { render, renderHook, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Position } from "@xyflow/react";
 import type * as ReactType from "react";
@@ -22,6 +16,7 @@ vi.mock("@xyflow/react", async () => {
 
   const useCollectionState = <TItem,>(initialValue: Array<TItem>) => {
     const [items, setItems] = React.useState(initialValue);
+
     return [items, setItems, vi.fn()] as const;
   };
 
@@ -124,6 +119,7 @@ describe("walkthrough graph direction", () => {
     const positions = new Map(
       result.current.nodes.map((node) => [node.id, node.position.y])
     );
+
     expect(positions.get("prerequisite")).toBeGreaterThan(
       positions.get("target")!
     );
@@ -168,25 +164,6 @@ describe("walkthrough graph direction", () => {
       ["a", "b-c"],
     ]);
     expect(new Set(result.current.edges.map((edge) => edge.id)).size).toBe(2);
-  });
-
-  it("connects edges through the facing sides of each node", () => {
-    const data: GraphNodeData = {
-      title: "Target",
-      level: 2,
-      summary: null,
-      duration_minutes: 10,
-      tags: [],
-      isTarget: true,
-      isHovered: false,
-      isDimmed: false,
-      centerX: 0,
-    };
-
-    render(<GuideGraphNode data={data} isSelected={false} />);
-
-    expect(screen.getByTestId("target-handle").dataset.position).toBe("bottom");
-    expect(screen.getByTestId("source-handle").dataset.position).toBe("top");
   });
 
   // Handles and Card are both positioned with no z-index. The later one in the

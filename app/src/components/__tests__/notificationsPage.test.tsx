@@ -164,6 +164,7 @@ describe("notifications page", () => {
       name: /2 downvotes on "Sorting"/i,
     });
     expect(opened.textContent).not.toMatch(/click to see why/i);
+
     fireEvent.click(opened);
 
     await waitFor(() =>
@@ -269,6 +270,7 @@ describe("notifications page", () => {
         data: { outcome: "approved", title: "Guide decision" },
       });
       const hash = `notification-${linked.id}`;
+
       location.hash = navigation === "same" ? hash : "";
       location.search.category = "guide_statuses";
       listNotifications

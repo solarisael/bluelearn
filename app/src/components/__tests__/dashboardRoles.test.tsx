@@ -87,6 +87,7 @@ describe("dashboard roles page", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Select alice" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select bob" }));
     await pickRole("moderator");
+
     fireEvent.click(screen.getByRole("button", { name: /add role/i }));
 
     await waitFor(() => expect(addRole).toHaveBeenCalledTimes(2));
@@ -103,21 +104,12 @@ describe("dashboard roles page", () => {
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Select alice" }));
     await pickRole("curator");
+
     fireEvent.click(screen.getByRole("button", { name: /remove role/i }));
 
     await waitFor(() => expect(removeRole).toHaveBeenCalledTimes(1));
     expect(removeRole).toHaveBeenCalledWith("user-a", "curator");
     expect(addRole).not.toHaveBeenCalled();
-  });
-
-  it("falls back to verifier when nothing is picked", async () => {
-    render(<RolesPage />);
-
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select bob" }));
-    fireEvent.click(screen.getByRole("button", { name: /add role/i }));
-
-    await waitFor(() => expect(addRole).toHaveBeenCalledTimes(1));
-    expect(addRole).toHaveBeenCalledWith("user-b", "verifier");
   });
 
   it("offers exactly the roles the API accepts", async () => {

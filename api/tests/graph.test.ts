@@ -19,12 +19,14 @@ async function seedAuthoredBases(userId: string) {
   const from = await createGuideBase({ status: "published" });
   const to = await createGuideBase({ status: "published" });
   await createGuide(from.id, { author_id: userId });
+
   return { from, to };
 }
 
 describe("POST /prerequisites", () => {
   it("401s without a token", async () => {
     const res = await app.request("/prerequisites", { method: "POST" }, env);
+
     expect(res.status).toBe(401);
     await expectToMatchSpec(res, "POST", "/prerequisites");
   });
@@ -266,6 +268,7 @@ describe("POST /todos", () => {
 
   it("401s without a token", async () => {
     const res = await app.request("/todos", { method: "POST" }, env);
+
     expect(res.status).toBe(401);
     await expectToMatchSpec(res, "POST", "/todos");
   });
@@ -289,6 +292,7 @@ describe("POST /todos", () => {
     const body = (await res.json()) as {
       todo: { title: string; status: string };
     };
+
     expect(body.todo.title).toBe("Needs intro to limits");
     expect(body.todo.status).toBe("open");
   });
@@ -310,6 +314,7 @@ describe("POST /todos", () => {
     const body = (await res.json()) as {
       todo: { guide_base_id: string | null };
     };
+
     expect(body.todo.guide_base_id).toBeNull();
   });
 

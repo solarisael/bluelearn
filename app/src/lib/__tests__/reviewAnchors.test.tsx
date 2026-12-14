@@ -70,6 +70,7 @@ function renderGuide(body = BODY) {
       </div>
     </div>
   );
+
   return { ...view, root: screen.getByTestId("root") };
 }
 
@@ -80,6 +81,7 @@ function select(start: [Node, number], end: [Node, number] = start): Selection {
   const selection = document.getSelection()!;
   selection.removeAllRanges();
   selection.addRange(range);
+
   return selection;
 }
 
@@ -158,6 +160,7 @@ describe("passage anchors", () => {
       source_start: body.indexOf("Final"),
       source_end: body.length,
     });
+
     expect(
       anchorFromSelection(select([start, 0], [badge.firstChild!, 1]), root)
     ).toBeNull();
@@ -175,6 +178,7 @@ describe("passage anchors", () => {
     expect(anchor.quote).toBe("cell wall");
     expect(anchor.start_block).toBe(2);
     const [range] = guideTextRanges(root, anchor);
+
     expect(third.contains(range.startContainer)).toBe(true);
     expect(second.contains(range.startContainer)).toBe(false);
   });
@@ -188,11 +192,13 @@ describe("passage anchors", () => {
     expect(anchorFromSelection(select([text, 5], [text, 6]), root)).toBeNull();
 
     const sidebar = screen.getByText("Sidebar text outside the guide");
+
     expect(
       anchorFromSelection(select([sidebar.firstChild!, 0], [text, 4]), root)
     ).toBeNull();
 
     const composer = screen.getByRole("button", { name: "Reply to block 0" });
+
     expect(
       anchorFromSelection(
         select([composer.firstChild!, 0], [composer.firstChild!, 5]),
@@ -217,6 +223,7 @@ describe("passage anchors", () => {
     unmount();
 
     const changed = renderGuide(BODY.replace("Cells make", "Cells take"));
+
     expect(anchorHolds(changed.root, anchor)).toBe(false);
   });
 
@@ -284,6 +291,7 @@ describe("whole-block anchors", () => {
     unmount();
 
     const shorter = renderGuide(long.slice(0, -1));
+
     expect(anchorHolds(shorter.root, anchor)).toBe(false);
   });
 
@@ -294,6 +302,7 @@ describe("whole-block anchors", () => {
     expect(sourceRangeFits(BODY, second.source_start, second.source_end)).toBe(
       true
     );
+
     expect(
       sourceRangeFits(BODY, second.source_start! + 4, second.source_end)
     ).toBe(false);
@@ -307,10 +316,12 @@ describe("code blocks", () => {
     const code = codeText(root);
 
     const passage = anchorFromSelection(select([code, 8], [code, 14]), root)!;
+
     expect(passage.quote).toBe("answer");
     expect([passage.start_block, passage.start_offset]).toEqual([1, 8]);
 
     const block = blockAnchor(root, 1)!;
+
     expect([block.quote, block.end_offset]).toEqual([CODE, CODE.length]);
     expect(guideTextRanges(root, block).map(String)).toEqual([CODE]);
     expect(
@@ -360,15 +371,18 @@ describe("code blocks", () => {
     expect(across.quote).toBe("this code:\n  const");
     expect(across.end_offset).toBe(7);
     const painted = guideTextRanges(root, across).map(String);
+
     expect(painted).toEqual(["this code:", "  const"]);
 
     // A selection edge inside the controls counts from the code text.
     const fromLabel = anchorFromSelection(select([label, 0], [code, 7]), root);
+
     expect(fromLabel?.quote).toBe("  const");
     const toLabel = anchorFromSelection(
       select([textIn(intro), 0], [label, 1]),
       root
     );
+
     expect(toLabel?.end_block).toBe(0);
     expect(anchorFromSelection(select([label, 0], [copy, 4]), root)).toBeNull();
   });

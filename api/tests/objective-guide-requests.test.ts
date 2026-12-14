@@ -264,13 +264,16 @@ describe("POST /objective-revisions/{id}/publish", () => {
       { method: "POST", ...auth(curator.token) },
       env
     );
+
     expect(published.status).toBe(409);
+
     const { data: current } = await admin
       .from("objectives")
       .select("current_revision_id")
       .eq("id", objective.id)
       .single()
       .throwOnError();
+
     expect(current.current_revision_id).toBe(newer.id);
   });
 });

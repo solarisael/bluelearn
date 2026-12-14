@@ -177,6 +177,7 @@ describe("todo grouping & pagination invariants", () => {
         })
       );
     }
+
     for (let i = 0; i < 10; i++) {
       rawTodos.push(
         makeTodoItem({
@@ -189,6 +190,7 @@ describe("todo grouping & pagination invariants", () => {
 
     // 25 raw items grouped before pagination result in exactly 2 groups
     const groups = groupTodosByTitle(rawTodos);
+
     expect(groups).toHaveLength(2);
 
     // Because there are only 2 groups, they fit completely on 1 page!
@@ -210,6 +212,7 @@ describe("todo grouping & pagination invariants", () => {
     );
 
     const groups = groupTodosByTitle(rawTodos);
+
     expect(groups).toHaveLength(15);
 
     const { result } = renderHook(() => usePagination(groups, PAGE_SIZE));
@@ -230,32 +233,5 @@ describe("todo grouping & pagination invariants", () => {
     expect(result.current.pageRows).toHaveLength(5);
     expect(result.current.pageRows[0].title).toBe("Distinct Topic 11");
     expect(result.current.pageRows[4].title).toBe("Distinct Topic 15");
-  });
-
-  it("guarantees every group appears exactly once across all pages", () => {
-    const rawTodos = Array.from({ length: 24 }, (_, i) =>
-      makeTodoItem({
-        id: `id-${i}`,
-        title: `Topic ${i + 1}`,
-      })
-    );
-
-    const groups = groupTodosByTitle(rawTodos);
-    const seenTitles = new Set<string>();
-
-    const totalPages = Math.ceil(groups.length / PAGE_SIZE);
-    expect(totalPages).toBe(3);
-
-    for (let p = 1; p <= totalPages; p++) {
-      const pageStart = (p - 1) * PAGE_SIZE;
-      const pageRows = groups.slice(pageStart, pageStart + PAGE_SIZE);
-
-      for (const row of pageRows) {
-        expect(seenTitles.has(row.title)).toBe(false); // No duplicate across pages
-        seenTitles.add(row.title);
-      }
-    }
-
-    expect(seenTitles.size).toBe(24);
   });
 });

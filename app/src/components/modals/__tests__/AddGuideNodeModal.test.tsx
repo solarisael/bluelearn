@@ -96,28 +96,6 @@ describe("AddGuideNodeModal", () => {
     cleanup();
   });
 
-  it("adds one guide request with the typed title and summary", () => {
-    const { dialog, added } = renderModal();
-    openTab(dialog, /request a guide/i);
-
-    fireEvent.change(within(dialog).getByLabelText(/title/i), {
-      target: { value: "  Call stacks " },
-    });
-    fireEvent.change(within(dialog).getByLabelText(/summary/i), {
-      target: { value: "What a frame holds" },
-    });
-    fireEvent.click(addButton(dialog));
-
-    expect(added.nodes).toEqual([
-      {
-        id: expect.any(String),
-        type: "guide_request",
-        title: "Call stacks",
-        summary: "What a frame holds",
-      },
-    ]);
-  });
-
   it("keeps Add disabled while the request title is empty", () => {
     const { dialog, added } = renderModal();
     openTab(dialog, /request a guide/i);
@@ -188,12 +166,14 @@ describe("AddGuideNodeModal", () => {
 
     fireEvent.click(within(dialog).getByRole("button", { name: /select/i }));
     const targetOptions = await screen.findAllByRole("option");
+
     expect(targetOptions.map((o) => o.textContent)).toEqual(["Recursion"]);
+
     fireEvent.click(targetOptions[0]);
     closePopover();
 
     openTab(dialog, /request a guide/i);
-    fillRequest(dialog, "Call stacks", "What a frame holds");
+    fillRequest(dialog, "  Call stacks ", "What a frame holds");
 
     openTab(dialog, /existing guide/i);
     expect(

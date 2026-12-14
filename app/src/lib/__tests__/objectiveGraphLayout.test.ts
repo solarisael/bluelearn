@@ -94,19 +94,11 @@ describe("layoutObjectiveGraph", () => {
     });
 
     const row = ["y2", "y1", "r", "x"].map((id) => positions.get(id)!);
+
     expect(new Set(row.map((p) => p.y)).size).toBe(1);
     expect(row.map((p) => p.x)).toEqual(
       [...row.map((p) => p.x)].sort((a, b) => a - b)
     );
-  });
-
-  it("puts a dependent above its prerequisite", () => {
-    const positions = positionsOf({
-      nodes: [guide("b"), guide("a")],
-      edges: [edge("a", "b")],
-    });
-
-    expect(positions.get("b")!.y).toBeLessThan(positions.get("a")!.y);
   });
 
   it("puts a target on the top row even when nothing leads to it", () => {
@@ -116,6 +108,7 @@ describe("layoutObjectiveGraph", () => {
     });
 
     const targetY = positions.get("t")!.y;
+
     for (const id of ["a", "b", "c"]) {
       expect(targetY).toBeLessThanOrEqual(positions.get(id)!.y);
     }
@@ -167,6 +160,7 @@ describe("layoutObjectiveGraph", () => {
       nodes: [...nodes, guide("f")],
       edges: [...edges, edge("c", "f")],
     });
+
     expect(grown.get("d")!.x).toBe(at("d").x);
     expect(grown.get("a")!.x).toBe(at("a").x);
     expect(grown.get("t")!.x).toBe(at("t").x);

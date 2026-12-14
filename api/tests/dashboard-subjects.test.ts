@@ -37,11 +37,14 @@ const manage = (
     }),
     env
   );
+
 async function manager(role: "admin" | "lead-verifier" = "admin") {
   const user = await makeUser();
   await grantRole(user.userId, role);
+
   return user;
 }
+
 const subject = (id: string) =>
   admin.from("subjects").select("*").eq("id", id).maybeSingle().throwOnError();
 
@@ -103,12 +106,16 @@ describe("dashboard subject management", () => {
     async function guidesMatching(q: string) {
       const params = new URLSearchParams({ q, collections: "guides" });
       const res = await app.request(`/search?${params}`, {}, env);
+
       expect(res.status).toBe(200);
+
       return searchResponseSchema.parse(await res.json()).results.guides;
     }
 
     expect((await guidesMatching(oldName)).found).toBe(1);
+
     const response = await manage(author.token, [row.id], row.id, newName, "");
+
     expect(response.status).toBe(200);
 
     expect(await guidesMatching(newName)).toMatchObject({

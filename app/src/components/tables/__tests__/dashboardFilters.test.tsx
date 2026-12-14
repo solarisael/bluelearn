@@ -142,12 +142,14 @@ it("sends a trimmed member search and drops it when cleared", () => {
   fireEvent.change(screen.getByRole("searchbox"), {
     target: { value: "  SMITH " },
   });
+
   expect(readRenderedQuery().display_name).toBe("SMITH");
 
   closeFilter();
   fireEvent.click(
     screen.getByRole("button", { name: "Clear Display Name filter" })
   );
+
   expect(readRenderedQuery()).not.toHaveProperty("display_name");
 });
 
@@ -162,6 +164,7 @@ it("combines member text and status filters", () => {
 
   const popup = openFilter("Status");
   fireEvent.click(within(popup).getByRole("checkbox", { name: "inactive" }));
+
   expect(readRenderedQuery()).toMatchObject({
     username: "alice",
     status: ["inactive"],
@@ -169,6 +172,7 @@ it("combines member text and status filters", () => {
 
   closeFilter();
   fireEvent.click(screen.getByRole("button", { name: "Clear Status filter" }));
+
   expect(readRenderedQuery()).not.toHaveProperty("status");
   expect(readRenderedQuery().username).toBe("alice");
 });
@@ -203,6 +207,7 @@ it("sends picked days as local midnights, the end day included", () => {
   fireEvent.click(
     screen.getByRole("button", { name: "Clear Date Created filter" })
   );
+
   expect(readRenderedQuery()).not.toHaveProperty("date_created_from");
   expect(readRenderedQuery()).not.toHaveProperty("date_created_to");
 });
@@ -212,6 +217,7 @@ it("sends picked roles to the query", () => {
 
   openFilter("Roles");
   fireEvent.click(screen.getByRole("checkbox", { name: "moderator" }));
+
   expect(readRenderedQuery().roles).toEqual(["moderator"]);
 });
 
@@ -219,9 +225,11 @@ it("selects or deselects every role row on the page", () => {
   render(<Dashboard table="roles" />);
 
   fireEvent.click(screen.getByRole("checkbox", { name: "Select all users" }));
+
   expect(screen.getByLabelText("Selected rows").textContent).toBe("alice,bob");
 
   fireEvent.click(screen.getByRole("checkbox", { name: "Select all users" }));
+
   expect(screen.getByLabelText("Selected rows").textContent).toBe("");
 });
 
@@ -242,6 +250,7 @@ it.each([
     const popup = openFilter(label);
 
     fireEvent.click(within(popup).getByRole("checkbox", { name: choice }));
+
     expect(readRenderedQuery()[key]).toEqual(["none"]);
   }
 );
@@ -252,11 +261,13 @@ it("selects assignments of the same user one panel at a time", () => {
   fireEvent.click(
     screen.getByRole("checkbox", { name: "Select alice - Gravity" })
   );
+
   expect(screen.getByLabelText("Selected rows").textContent).toBe("alice:one");
 
   fireEvent.click(
     screen.getByRole("checkbox", { name: "Select all assignments" })
   );
+
   expect(screen.getByLabelText("Selected rows").textContent).toBe(
     "alice:one,alice:two"
   );
@@ -271,6 +282,7 @@ it("combines assignment type and status filters", () => {
 
   openFilter("Status");
   fireEvent.click(screen.getByRole("checkbox", { name: "assigned" }));
+
   expect(readRenderedQuery()).toMatchObject({
     type: ["guide_edit"],
     status: ["assigned"],
@@ -284,6 +296,7 @@ describe.each(["members", "roles", "assignments"] as const)(
       render(<Dashboard table={table} empty />);
 
       fireEvent.click(screen.getByRole("checkbox", { name: /^Select all/ }));
+
       expect(screen.getByLabelText("Selected rows").textContent).toBe("");
     });
   }
@@ -294,12 +307,14 @@ it("sorts text in both directions and clears the active heading", () => {
   const popup = openFilter("Username");
 
   fireEvent.click(within(popup).getByRole("button", { name: "Sort Z - A" }));
+
   expect(readRenderedQuery()).toMatchObject({
     sortBy: "username",
     sortDirection: "desc",
   });
 
   fireEvent.click(within(popup).getByRole("button", { name: "Sort A - Z" }));
+
   expect(readRenderedQuery()).toMatchObject({
     sortBy: "username",
     sortDirection: "asc",
@@ -309,6 +324,7 @@ it("sorts text in both directions and clears the active heading", () => {
   fireEvent.click(
     screen.getByRole("button", { name: "Clear Username filter" })
   );
+
   expect(readRenderedQuery()).not.toHaveProperty("sortBy");
   expect(
     screen.queryByRole("button", { name: "Clear Username filter" })
@@ -329,6 +345,7 @@ it("keeps another column's sort when a text filter is cleared", () => {
   fireEvent.click(
     screen.getByRole("button", { name: "Clear Username filter" })
   );
+
   expect(readRenderedQuery()).not.toHaveProperty("username");
   expect(readRenderedQuery()).toMatchObject({
     sortBy: "date_created",
@@ -343,6 +360,7 @@ it("keeps another column's sort when a text filter is cleared", () => {
   fireEvent.click(
     screen.getByRole("button", { name: "Clear Date Created filter" })
   );
+
   expect(readRenderedQuery()).not.toHaveProperty("sortBy");
 });
 
@@ -351,15 +369,18 @@ it("combines multiple choices within a column", () => {
 
   openFilter("Status");
   fireEvent.click(screen.getByRole("checkbox", { name: "active" }));
+
   expect(readRenderedQuery().status).toEqual(["active"]);
 
   fireEvent.click(screen.getByRole("checkbox", { name: "inactive" }));
+
   expect(readRenderedQuery().status).toEqual(
     expect.arrayContaining(["active", "inactive"])
   );
   expect(readRenderedQuery().status).toHaveLength(2);
 
   fireEvent.click(screen.getByRole("checkbox", { name: "active" }));
+
   expect(readRenderedQuery().status).toEqual(["inactive"]);
 });
 
@@ -381,6 +402,7 @@ it.each([
   (table, label, options) => {
     render(<Dashboard table={table} empty />);
     const popup = openFilter(label);
+
     for (const name of options) {
       expect(within(popup).getByRole("checkbox", { name })).toBeDefined();
     }

@@ -153,6 +153,7 @@ describe("ObjectiveGraph", () => {
     expect(highlighted("Termination proofs")).toBe("true");
 
     fireEvent.click(screen.getByRole("button", { name: "Open panel" }));
+
     expect(
       screen.getByRole("heading", { name: "Termination proofs" })
     ).toBeTruthy();
@@ -163,10 +164,12 @@ describe("ObjectiveGraph", () => {
     render(<Graph snapshot={snapshot} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Loops" }));
+
     expect(screen.getByRole("heading", { name: "Loops" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open panel" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Close panel" }));
+
     expect(panel()).toBeNull();
     expect(screen.getByRole("button", { name: "Open panel" })).toBeTruthy();
     expect(highlighted("Termination proofs")).toBe("true");
@@ -176,11 +179,13 @@ describe("ObjectiveGraph", () => {
     render(<Graph snapshot={snapshot} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Loops" }));
+
     expect(openGuide()?.getAttribute("href")).toBe(
       "/guides/loops?objective=proofs"
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Loop invariants" }));
+
     expect(
       screen.getByRole("heading", { name: "Loop invariants" })
     ).toBeTruthy();
@@ -192,6 +197,7 @@ describe("ObjectiveGraph", () => {
     render(<Graph snapshot={snapshot} preview />);
 
     fireEvent.click(screen.getByRole("button", { name: "Loops" }));
+
     expect(screen.getByRole("heading", { name: "Loops" })).toBeTruthy();
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
@@ -201,9 +207,11 @@ describe("ObjectiveGraph", () => {
     const graph = screen.getByTestId("graph");
 
     fireEvent.click(screen.getByRole("button", { name: "Toggle fullscreen" }));
+
     expect(graph.getAttribute("data-fullscreen")).toBe("true");
 
     fireEvent.keyDown(window, { key: "Escape" });
+
     expect(graph.getAttribute("data-fullscreen")).toBe("false");
   });
 });

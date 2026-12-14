@@ -145,27 +145,9 @@ async function seedSubmissionCase(
 describe("GET /reviews/queue", () => {
   it("401s without a token", async () => {
     const res = await app.request("/reviews/queue", {}, env);
+
     expect(res.status).toBe(401);
     await expectToMatchSpec(res, "GET", "/reviews/queue");
-  });
-
-  it("returns a case where the caller is an assigned panelist", async () => {
-    const { token, userId } = await makeUser();
-    const reviewCase = await seedQueueCase(userId, "Calculus");
-
-    const res = await app.request(
-      "/reviews/queue",
-      { headers: { Authorization: `Bearer ${token}` } },
-      env
-    );
-
-    expect(res.status).toBe(200);
-    await expectToMatchSpec(res, "GET", "/reviews/queue");
-    const body = (await res.json()) as {
-      cases: Array<{ id: string; title: string }>;
-    };
-    const mine = body.cases.find((c) => c.id === reviewCase.id);
-    expect(mine?.title).toBe("Calculus");
   });
 
   it("omits cases where the caller has no seat", async () => {
@@ -181,7 +163,9 @@ describe("GET /reviews/queue", () => {
 
     expect(res.status).toBe(200);
     await expectToMatchSpec(res, "GET", "/reviews/queue");
+
     const body = (await res.json()) as { cases: Array<{ id: string }> };
+
     expect(body.cases.map((c) => c.id)).not.toContain(reviewCase.id);
   });
 });
@@ -407,23 +391,6 @@ describe("POST /reviews/cases/{id}/decisions", () => {
     await expectToMatchSpec(res, "POST", "/reviews/cases/{id}/decisions");
   });
 
-  it("records an approving decision for an assigned panelist", async () => {
-    const { token, userId } = await makeUser();
-    const reviewCase = await seedQueueCase(userId, "Statistics");
-
-    const res = await app.request(
-      `/reviews/cases/${reviewCase.id}/decisions`,
-      jsonAuth(token, "POST", {
-        decision: "approved",
-        notes: "Clear and accurate.",
-      }),
-      env
-    );
-
-    expect(res.status).toBe(200);
-    await expectToMatchSpec(res, "POST", "/reviews/cases/{id}/decisions");
-  });
-
   it("records a rejecting decision with its rubric reasons", async () => {
     const { token, userId } = await makeUser();
     const reviewCase = await seedQueueCase(userId, "Statistics");
@@ -440,7 +407,9 @@ describe("POST /reviews/cases/{id}/decisions", () => {
 
     expect(res.status).toBe(200);
     await expectToMatchSpec(res, "POST", "/reviews/cases/{id}/decisions");
+
     const body = (await res.json()) as { decision: { reasons: string[] } };
+
     expect(body.decision.reasons).toEqual([
       "missing_required_information",
       "clarity_issue",

@@ -21,6 +21,7 @@ const STORAGE_KEY = "bluelearn:contrib:drafts";
 
 const createLocalStorageMock = () => {
   let store: Record<string, string> = {};
+
   return {
     getItem: (key: string) => store[key] ?? null,
     setItem: (key: string, value: string) => {
@@ -124,6 +125,7 @@ describe("contributionStorage", () => {
       guide_revision_ids: ["guide-rev"],
       objective_revision_ids: ["objective-rev"],
     });
+
     expect(hasStoredDraft("guide")).toBe(false);
     expect(hasStoredDraft("variant")).toBe(false);
     expect(hasStoredDraft("objective")).toBe(false);
@@ -139,10 +141,12 @@ describe("contributionStorage", () => {
       revisionId: "shared-id",
       updatedAt: 1,
     });
+
     clearStoredDraftsForRevisions({
       guide_revision_ids: ["shared-id"],
       objective_revision_ids: [],
     });
+
     expect(hasStoredDraft("objective")).toBe(true);
   });
 
@@ -161,6 +165,7 @@ describe("contributionStorage", () => {
     expect(hasStoredDraft(localDraftId)).toBe(true);
 
     const stored = getStoredDraft(localDraftId, "guide");
+
     expect(stored).not.toBeNull();
     expect(stored?.data.title).toBe("Understanding Persistent State");
     expect(stored?.revisionId).toBe("rev-123");
@@ -350,6 +355,7 @@ describe("contributionStorage", () => {
     act(() => {
       vi.advanceTimersByTime(100);
     });
+
     expect(getStoredDraft(localDraftId, "guide")?.data.title).toBe(
       "Draft Initial"
     );
@@ -367,6 +373,7 @@ describe("contributionStorage", () => {
     unmount();
 
     const stored = getStoredDraft(localDraftId, "guide");
+
     expect(stored?.data.title).toBe("Draft Update 2");
     expect(stored?.step).toBe("content");
   });

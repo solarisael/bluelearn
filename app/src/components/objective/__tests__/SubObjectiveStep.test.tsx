@@ -98,6 +98,7 @@ describe("SubObjectiveStep", () => {
     );
 
     const links = screen.queryAllByRole("link");
+
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/guides/loops?objective=proofs&target=request-b",
     ]);
@@ -128,6 +129,7 @@ describe("SubObjectiveStep", () => {
     );
 
     const anchored = container.querySelectorAll("li[id]");
+
     expect(Array.from(anchored, (item) => item.id)).toEqual(["guide-loops"]);
   });
 });

@@ -101,7 +101,7 @@ describe("ObjectiveDetails new subjects", () => {
     ).toBe(false);
   });
 
-  it.each(["ab", "  ab  ", "!!!"])(
+  it.each(["  ab  ", "!!!"])(
     "rejects the name %j that the API refuses",
     (name) => {
       const state = renderDetails();

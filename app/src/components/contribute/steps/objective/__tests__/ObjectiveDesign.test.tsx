@@ -192,26 +192,21 @@ const RECURSION: ObjectiveGraphNode = {
 vi.mock("@/components/contribute/StepperActionHeader", () => ({
   StepperActionHeader: ({
     onAddGuideNodes,
-    onSaveDraft,
   }: {
     onAddGuideNodes?: (
       nodes: Array<ObjectiveGraphNode>,
       options?: { pullPrerequisitesFor: Array<string> }
     ) => void;
-    onSaveDraft?: () => void;
   }) => (
-    <>
-      <button
-        onClick={() =>
-          onAddGuideNodes?.([RECURSION], {
-            pullPrerequisitesFor: ["base-rec"],
-          })
-        }
-      >
-        Add with prerequisites
-      </button>
-      {onSaveDraft && <button onClick={onSaveDraft}>Save Draft</button>}
-    </>
+    <button
+      onClick={() =>
+        onAddGuideNodes?.([RECURSION], {
+          pullPrerequisitesFor: ["base-rec"],
+        })
+      }
+    >
+      Add with prerequisites
+    </button>
   ),
 }));
 
@@ -314,22 +309,6 @@ describe("ObjectiveDesign", () => {
     expect(screen.getByText("What a frame holds")).toBeTruthy();
     expect(screen.getAllByText("Target request")).toHaveLength(1);
     expect(screen.queryByText(EMPTY_HINT)).toBeNull();
-  });
-
-  it("hands the header onSaveDraft so Save Draft saves the draft", () => {
-    const onSaveDraft = vi.fn();
-    render(
-      <ObjectiveDesign
-        Stepper={Stepper}
-        type="objective"
-        objectiveGraph={{ nodes: [], edges: [] }}
-        onSaveDraft={onSaveDraft}
-      />
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
-
-    expect(onSaveDraft).toHaveBeenCalledTimes(1);
   });
 
   it("shows the empty hint and no card when the graph is empty", () => {
@@ -556,6 +535,7 @@ describe("ObjectiveDesign", () => {
     });
 
     fireEvent.mouseEnter(screen.getByTestId("node-b"));
+
     expect(["a", "b", "c", "d"].map(isDimmed)).toEqual([
       false,
       false,
@@ -564,6 +544,7 @@ describe("ObjectiveDesign", () => {
     ]);
 
     fireEvent.mouseLeave(screen.getByTestId("node-b"));
+
     expect(isDimmed("d")).toBe(false);
   });
 

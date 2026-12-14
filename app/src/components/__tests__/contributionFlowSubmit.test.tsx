@@ -70,6 +70,7 @@ const INCOMPLETE_DRAFT_MESSAGE =
 
 const createLocalStorageMock = () => {
   const store = new Map<string, string>();
+
   return {
     getItem: (key: string) => store.get(key) ?? null,
     setItem: (key: string, value: string) => store.set(key, value),
@@ -174,6 +175,7 @@ describe("ContributionFlow batch submit", () => {
     fireEvent.click(buttons[0]);
 
     const dialog = await screen.findByRole("dialog");
+
     within(dialog).getByRole("heading", { name: /All/i });
     within(dialog).getByRole("button", { name: /All/i });
   });
@@ -187,6 +189,7 @@ describe("ContributionFlow batch submit", () => {
     );
 
     const dialog = await screen.findByRole("dialog");
+
     expect(
       within(dialog).getByRole("heading", { name: /submit/i }).textContent
     ).not.toMatch(/\d/);

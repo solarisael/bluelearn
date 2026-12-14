@@ -105,6 +105,7 @@ const api = {
       return Promise.reject(new Error("The review service is unreachable"));
     }
     const pending = server.suggestions.filter((s) => s.status === "pending");
+
     return Promise.resolve(
       structuredClone({
         case_id: "case-1",
@@ -129,6 +130,7 @@ const api = {
       rest.source_start === null
         ? null
         : BODY.slice(rest.source_start, rest.source_end);
+
     return {
       revision_id,
       anchor: { ...rest, source_text: sourceText },
@@ -137,6 +139,7 @@ const api = {
   },
   createThread({ anchor, body }: Row): Promise<Row> {
     const error = server.writeErrors.shift();
+
     if (error) return Promise.reject(new Error(error));
 
     const thread = {
@@ -152,6 +155,7 @@ const api = {
       replies: [],
     };
     server.threads.push(thread);
+
     return Promise.resolve(thread);
   },
   createSuggestion({ anchor, proposed, note }: Row): Promise<Row> {
@@ -164,6 +168,7 @@ const api = {
       proposed,
     });
     server.suggestions.push(suggestion);
+
     return Promise.resolve(suggestion);
   },
   decide(id: string, decision: string): Promise<Row> {
@@ -173,6 +178,7 @@ const api = {
       decided_by: AUTHOR,
       decided_at: NOW,
     });
+
     return Promise.resolve({
       suggestion,
       case_status: "in_review",
@@ -237,6 +243,7 @@ function threadRow(id: string, overrides: Record<string, unknown>) {
 function suggestionRow(overrides: Record<string, any>) {
   const original = overrides.original ?? RIGID;
   const proposed = overrides.proposed ?? STIFF;
+
   return {
     id: "edit-1",
     revision_id: REVISION,
@@ -360,6 +367,7 @@ function typeInto(region: HTMLElement, text: string) {
       { discrete: true }
     );
   });
+
   return editable;
 }
 
@@ -398,6 +406,7 @@ beforeAll(() => {
 
 afterAll(() => {
   vi.unstubAllGlobals();
+
   if (rangeRectDescriptor)
     Object.defineProperty(
       Range.prototype,
@@ -678,6 +687,7 @@ describe("stored review comments", () => {
     ];
     renderCase();
     const badge = await screen.findByRole("button", { name: /Vera Verifier/ });
+
     fireEvent.click(badge);
     let card = document.getElementById("review-card-placed")!;
     expect(within(card).queryByRole("group", { name: "Reply" })).toBeNull();
@@ -686,16 +696,19 @@ describe("stored review comments", () => {
     const composer = within(card).getByRole("group", { name: "Reply" });
     typeInto(composer, "Keep the energy explanation beside this sentence.");
     fireEvent.click(within(composer).getByRole("button", { name: "Cancel" }));
+
     expect(within(card).queryByRole("group", { name: "Reply" })).toBeNull();
     expect(document.activeElement).toBe(
       within(card).getByRole("button", { name: "Reply" })
     );
 
     fireEvent.click(within(card).getByRole("button", { name: "Collapse" }));
+
     fireEvent.click(screen.getByRole("button", { name: /Vera Verifier/ }));
     card = document.getElementById("review-card-placed")!;
     expect(within(card).queryByRole("group", { name: "Reply" })).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Reply" }));
+
     expect(
       within(card).getByRole("group", { name: "Reply" }).textContent
     ).toContain("Keep the energy explanation beside this sentence.");
@@ -706,9 +719,11 @@ describe("stored review comments", () => {
     renderCase();
 
     const alert = await screen.findByRole("alert");
+
     expect(alert.textContent).toContain("The review service is unreachable");
 
     fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+
     expect(await screen.findByText(/No comments yet/)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -850,6 +865,7 @@ describe("commenting on a selection", () => {
     expect(blockContent(1).hasAttribute("data-review-selected")).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
+
     expect(blockContent(1).hasAttribute("data-review-selected")).toBe(false);
     expect(
       screen.queryByRole("button", { name: "Adjust selection end (right)" })
@@ -1176,6 +1192,7 @@ describe("suggested edits", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Edit · Pending/ }));
     const card = document.getElementById("review-card-edit-1")!;
+
     expect(card.textContent).toContain(STIFF);
     expect(card.textContent).toContain("Vera Verifier");
 
@@ -1209,6 +1226,7 @@ describe("suggested edits", () => {
     fireEvent.click(screen.getByRole("button", { name: /Edit · Pending/ }));
 
     const card = document.getElementById("review-card-edit-1")!;
+
     expect(
       within(card).queryByRole("button", { name: /Accept edit/ })
     ).toBeNull();
@@ -1227,6 +1245,7 @@ describe("suggested edits", () => {
     );
 
     fireEvent.click(within(draft).getByRole("button", { name: "Submit edit" }));
+
     expect(within(draft).getByRole("alert").textContent).toBe(
       "Change the text before you submit the edit."
     );
@@ -1236,9 +1255,11 @@ describe("suggested edits", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
+
     fireEvent.click(within(draft).getByRole("button", { name: "Submit edit" }));
 
     const badge = await screen.findByRole("button", { name: /Edit · Pending/ });
+
     expect(blockOf(badge)).toBe("1");
     const card = document.getElementById(badge.getAttribute("aria-controls")!)!;
     expect(card.textContent).toContain(STIFF);
@@ -1316,12 +1337,14 @@ describe("suggested edits", () => {
         reopened.querySelector('[contenteditable="true"]')?.textContent
       ).toBe(STIFF)
     );
+
     expect(blockOf(reopened)).toBe("2");
     fireEvent.click(
       within(reopened).getByRole("button", { name: "Submit edit" })
     );
 
     const badge = await screen.findByRole("button", { name: /Edit · Pending/ });
+
     expect(blockOf(badge)).toBe("2");
     expect(server.received).toEqual([
       {
@@ -1355,10 +1378,12 @@ describe("keyboard focus", () => {
     fireEvent.click(suggest);
 
     const draft = screen.getByRole("region", { name: "Suggest an edit" });
+
     expect(document.activeElement).toBe(draft);
     await waitFor(() =>
       expect(draft.querySelector('[contenteditable="true"]')).not.toBeNull()
     );
+
     expect(draft.contains(document.activeElement)).toBe(true);
   });
 
@@ -1419,16 +1444,19 @@ describe("keyboard focus", () => {
     const reject = within(card).getByRole("button", { name: /Reject edit/ });
     reject.focus();
     fireEvent.click(reject);
+
     expect(document.activeElement).toBe(
       within(card).getByRole("group", { name: "Confirm your decision" })
     );
 
     fireEvent.click(within(card).getByRole("button", { name: "Cancel" }));
+
     expect(document.activeElement).toBe(
       within(card).getByRole("button", { name: /Reject edit/ })
     );
 
     fireEvent.click(within(card).getByRole("button", { name: /Accept edit/ }));
+
     fireEvent.click(
       within(card).getByRole("button", { name: "Confirm accept" })
     );

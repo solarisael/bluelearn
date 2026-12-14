@@ -492,6 +492,7 @@ describe("marking notifications read", () => {
     );
     await expectToMatchSpec(scoped, "POST", "/notifications/read-all");
     const unread = await list(author.token, "?filter=unread");
+
     expect(unread.notifications.map((n) => n.type)).toEqual(["guide_upvotes"]);
 
     await app.request(
@@ -540,8 +541,11 @@ describe("notification preferences", () => {
       jsonAuth(author.token, "PUT", { enabled: false }),
       env
     );
+
     await expectToMatchSpec(off, "PUT", "/notifications/preferences/{type}");
+
     await createVote((await makeUser()).userId, guide.id);
+
     expect(await unreadCount(author.token)).toBe(0);
 
     await app.request(
@@ -550,6 +554,7 @@ describe("notification preferences", () => {
       env
     );
     await createVote((await makeUser()).userId, guide.id);
+
     expect(await unreadCount(author.token)).toBe(1);
   });
 
