@@ -134,9 +134,8 @@ function EditGuidePage() {
 
   const [changeSummary, setChangeSummary] = useState(() => {
     if (snapshot.revision.status !== "draft") return "";
-    if (snapshot.revision.change_summary === null) return "";
 
-    return snapshot.revision.change_summary;
+    return snapshot.revision.change_summary ?? "";
   });
 
   const [revisionId, setRevisionId] = useState<string | null>(draftId);

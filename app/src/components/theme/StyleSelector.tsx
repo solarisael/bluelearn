@@ -44,26 +44,25 @@ export function StyleSelector() {
     setFace(isFace(savedFace) ? savedFace : "instrument");
   }, []);
 
-  function selectBase(next: Base) {
-    document.documentElement.dataset.demoBase = next;
-    setBase(next);
+  function savePreference(key: "base" | "font", value: Base | Face) {
     try {
-      localStorage.setItem("bluelearn-demo-base", next);
+      localStorage.setItem(`bluelearn-demo-${key}`, value);
       setStorageError(false);
     } catch {
       setStorageError(true);
     }
   }
 
+  function selectBase(next: Base) {
+    document.documentElement.dataset.demoBase = next;
+    setBase(next);
+    savePreference("base", next);
+  }
+
   function selectFace(next: Face) {
     document.documentElement.dataset.demoFont = next;
     setFace(next);
-    try {
-      localStorage.setItem("bluelearn-demo-font", next);
-      setStorageError(false);
-    } catch {
-      setStorageError(true);
-    }
+    savePreference("font", next);
   }
 
   return (

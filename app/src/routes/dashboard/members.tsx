@@ -36,7 +36,7 @@ function RouteComponent() {
     navigate({ search: next, replace: true })
   );
   const [selectedIds, setSelectedIds] = usePageSelection(members);
-  const [updatingStatus, setUpdatingStatus] = useState(false); // used for suspending and unsuspending
+  const [updatingStatus, setUpdatingStatus] = useState(false);
 
   const handleSuspend = async () => {
     setUpdatingStatus(true);
@@ -56,7 +56,7 @@ function RouteComponent() {
     setUpdatingStatus(true);
     try {
       await Promise.all([...selectedIds].map((id) => unsuspendUser(id)));
-      setSelectedIds(new Set()); // reset selected ids after unsuspension
+      setSelectedIds(new Set());
       await router.invalidate();
       toast.info("Successfully unsuspended user(s)!");
     } catch (err) {

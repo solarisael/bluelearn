@@ -426,7 +426,7 @@ export const ReviewAnnotationsProvider = ({
   const createSuggestion = useCallback(
     async (anchor: PassageAnchor, proposed: string, note: string) => {
       const { source_start: start, source_end: end } = anchor;
-      // An edit replaces the exact source of one whole block.
+
       if (
         anchor.kind !== "block" ||
         start === null ||

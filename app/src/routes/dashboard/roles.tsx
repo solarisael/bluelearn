@@ -57,7 +57,6 @@ function RouteComponent() {
   const [selectedIds, setSelectedIds] = usePageSelection(roles);
   const [submittingChange, setSubmittingChange] = useState(false);
 
-  // Role for "add role"/"remove role"
   const [changeRole, setChangeRole] = useState<UserRole>("verifier");
 
   const handleToggleAFK = async () => {

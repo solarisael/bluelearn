@@ -26,11 +26,8 @@ export type ContributeSearch = {
   slug?: string;
 };
 
-// True when the URL itself asks for guide or variant authoring: a picked type,
-// a todo seed, or a resumed guide/variant draft.
 // Objective drafts always ride with kind=objective (ActivityTable, ReviewSidebar),
 // so a bare draft id is a guide or variant.
-// Objective work and the blank type picker pass through.
 export function requestsGuideAuthoring(search: ContributeSearch) {
   if (
     search.contributionType === "guide" ||

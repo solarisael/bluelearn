@@ -939,7 +939,6 @@ function Inner({
   // prevent two simultaneous create requests
   const creatingRef = useRef<Promise<string> | null>(null);
 
-  // for batch submit, each guide gets its own revisionId
   const persistGuide = async (guide: MultiGuide) => {
     if (guide.revisionId) {
       await updateRevision(guide.revisionId, draftFields(guide));
@@ -953,7 +952,6 @@ function Inner({
       requestClaims: todoIds,
     });
 
-    // store the server revisionId on this guide only
     setGuideContData((prev) =>
       prev.map((g) =>
         g.localDraftId === guide.localDraftId
@@ -1227,7 +1225,6 @@ function Inner({
 
   type SubmitOutcome = { ok: true } | { ok: false; reason: string };
 
-  // per-guide outcome without interrupting batch
   const submitGuide = async (guide: MultiGuide): Promise<SubmitOutcome> => {
     const overLimit = wordLimitMessage(guide);
 
@@ -1248,7 +1245,6 @@ function Inner({
     }
   };
 
-  // batch send; errors/refusals stay draft, others get sent
   const submitAllGuides = async () => {
     const submitted = new Set<string>();
 

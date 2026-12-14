@@ -24,6 +24,7 @@ export const searchRouter = new Hono<HonoEnv>().get(
       c.get("supabase"),
       c.req.valid("query")
     );
+
     return c.json({ results }, 200);
   }
 );

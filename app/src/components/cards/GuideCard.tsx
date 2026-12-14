@@ -15,8 +15,6 @@ type GuideProp = {
   tags?: Array<string | { slug: string; name: string }>;
   stats?: Array<{ label: string; data: string | number }>;
   actionBtns?: React.ReactNode;
-  // An objective's linear view lists requests beside guides; nobody has
-  // written one yet, so it has no author or date to show.
   isRequest?: boolean;
 };
 

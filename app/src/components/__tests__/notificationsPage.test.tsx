@@ -219,8 +219,9 @@ describe("notifications page", () => {
     listNotifications.mockResolvedValue(envelope([linked]));
     render(<NotificationsPage />);
 
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
-    expect(scrollIntoView.mock.contexts).toEqual([anchor(linked)]);
+    await waitFor(() =>
+      expect(scrollIntoView.mock.contexts).toEqual([anchor(linked)])
+    );
     expect(markNotificationRead).not.toHaveBeenCalled();
   });
 

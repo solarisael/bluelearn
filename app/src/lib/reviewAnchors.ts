@@ -97,7 +97,6 @@ function quoteOf(blocks: Array<HTMLElement>, start: number, end: number) {
     .join("\n");
 }
 
-// The parts of the guide text nodes of a block that fall in [from, to).
 function textParts(content: HTMLElement, from: number, to: number) {
   const parts: Array<{ node: Text; start: number; end: number }> = [];
   let position = 0;
@@ -246,7 +245,6 @@ function blockRange(
   return blocks.length === 0 ? null : blocks;
 }
 
-// True while the guide text still reads the quote at the anchor offsets.
 // A block anchor checks only the quoted start of its block and the block
 // length, so a same-length edit past REVIEW_QUOTE_MAX_LENGTH units still
 // holds. Store a digest of the block text to catch that edit.

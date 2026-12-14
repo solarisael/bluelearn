@@ -169,6 +169,7 @@ function filterTable<B extends TableRequest<B>>(
     if (kind === "range") {
       const from = params[`${key}_from`];
       const to = params[`${key}_to`];
+
       if (typeof from === "string")
         request = request.filter(column, "gte", from);
       if (typeof to === "string") request = request.filter(column, "lt", to);
@@ -177,6 +178,7 @@ function filterTable<B extends TableRequest<B>>(
 
     if (kind === "text") {
       const text = typeof value === "string" ? value.trim() : "";
+
       if (text)
         request = request.filter(column, "ilike", containsPattern(text));
       continue;
@@ -323,7 +325,6 @@ export async function manageSubjects(supabase: DB, input: ManageSubjectsInput) {
   );
 }
 
-// select one page of data from the dashboard view for the roles table
 export async function fetchRolesTable(supabase: DB, query: RolesTableQuery) {
   const { rows, total } = await fetchTablePage(
     ({ head }) =>
@@ -351,7 +352,6 @@ export async function fetchRolesTable(supabase: DB, query: RolesTableQuery) {
   return { data, total };
 }
 
-// fetch one page of data for the members table
 export async function fetchMembersTable(
   supabase: DB,
   query: MembersTableQuery
@@ -383,7 +383,6 @@ export async function fetchMembersTable(
   return { data, total };
 }
 
-// get one page of the assignments table
 export async function fetchAssignmentsTable(
   supabase: DB,
   query: AssignmentsTableQuery

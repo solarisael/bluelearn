@@ -424,37 +424,26 @@ function toFlowNodes(
       levelSpacing: LEVEL_SPACING,
     }).map((n) => [n.id, n.position])
   );
-  const positionOf = (id: string) => positionById.get(id)!;
   const targets = targetNodeIds(graph);
 
-  return graph.nodes.map((node) =>
-    node.type === "guide_request"
-      ? {
-          id: node.id,
-          type: "objectiveRequest",
-          className: GLIDE_TO_SLOT,
-          position: positionOf(node.id),
-          data: {
-            title: node.title,
-            summary: node.summary,
-            isTarget: targets.has(node.id),
-            isHovered: false,
-            isDimmed: false,
-          },
-        }
-      : {
-          id: node.id,
-          type: "objectiveGuide",
-          className: GLIDE_TO_SLOT,
-          position: positionOf(node.id),
-          data: {
-            title: node.title,
-            isTarget: targets.has(node.id),
-            isHovered: false,
-            isDimmed: false,
-          },
-        }
-  );
+  return graph.nodes.map((node) => {
+    const isRequest = node.type === "guide_request";
+    const data: ObjectiveNodeData = {
+      title: node.title,
+      isTarget: targets.has(node.id),
+      isHovered: false,
+      isDimmed: false,
+    };
+    if (isRequest) data.summary = node.summary;
+
+    return {
+      id: node.id,
+      type: isRequest ? "objectiveRequest" : "objectiveGuide",
+      className: GLIDE_TO_SLOT,
+      position: positionById.get(node.id)!,
+      data,
+    };
+  });
 }
 
 function toFlowEdges(graph: ObjectiveGraphData): Array<Edge> {

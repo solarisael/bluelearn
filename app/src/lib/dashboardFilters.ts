@@ -69,6 +69,7 @@ function hoursLeft(key: string, filters: DashboardFilters): HoursLeft | null {
   const reversed = min !== "" && max !== "" && Number(min) > Number(max);
 
   if (!validHours(min) || !validHours(max) || reversed) return NOTHING;
+
   return {
     from: min ? Number(min) : 0,
     through: max ? Number(max) : undefined,
@@ -107,6 +108,7 @@ export function parseDashboardSearch(
   for (const [key, value] of Object.entries(raw)) {
     if (key === "page") {
       const page = Number(value);
+
       if (Number.isInteger(page) && page > 1) search.page = page;
     } else if (Array.isArray(value)) {
       search[key] = value.map(String);
@@ -133,12 +135,14 @@ export function dashboardQuery(
     if (kind === "date") {
       const from = filterText(filters[`${key}.from`]);
       const to = filterText(filters[`${key}.to`]);
+
       if (DAY.test(from))
         query[`${key}_from`] = localDayStart(from).toISOString();
       if (DAY.test(to)) query[`${key}_to`] = localDayStart(to, 1).toISOString();
     } else if (kind === "duration") {
       const { from, before, through } = hoursLeft(key, filters) ?? {};
       const at = (hours: number) => new Date(now + hours * HOUR);
+
       if (from !== undefined) query[`${key}_from`] = at(from).toISOString();
       if (before !== undefined) query[`${key}_to`] = at(before).toISOString();
       // `_to` is exclusive, so one millisecond past an inclusive bound.

@@ -174,8 +174,8 @@ describe("ContributionFlow batch submit", () => {
     fireEvent.click(buttons[0]);
 
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("heading", { name: /All/i })).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: /All/i })).toBeTruthy();
+    within(dialog).getByRole("heading", { name: /All/i });
+    within(dialog).getByRole("button", { name: /All/i });
   });
 
   it("keeps the single-guide wording when one guide is in the workspace", async () => {
@@ -218,7 +218,7 @@ describe("ContributionFlow batch submit", () => {
         screen.queryByRole("button", { name: /Batch proof guide A/ })
       ).toBeNull()
     );
-    expect(screen.getByRole("button", { name: /Guide 1/ })).toBeTruthy();
+    screen.getByRole("button", { name: /Guide 1/ });
     expect(getStoredDraftsByType("guide")).toHaveLength(1);
     expect(onPublished).not.toHaveBeenCalled();
   });

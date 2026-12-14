@@ -16,23 +16,22 @@ type ReaderNode = {
   isTarget: boolean;
 };
 
-// The graph shows the complete objective as the curator drew it, skipped
-// nodes included; only the linear view follows the curated sub-objective
-// sequences. The walkthrough renderer keys xyflow nodes by slug, so every node
-// goes in under its revision node id: requests have no guide base or slug to
-// tell them apart. Publishing freezes the projection into drawn_edges beside
-// the curator's own edges (publish_objective_revision), so projected_edges is
-// never read here.
+// Unlike the linear view, the graph includes skipped nodes. Publishing
+// stores projected edges in drawn_edges alongside the curator's own edges.
 export function buildObjectiveGraph(
   snapshot: Pick<ObjectiveSnapshot, "nodes" | "drawn_edges">,
   guides: Array<GuideListItem>
 ) {
-  const edges = dedupe(
-    snapshot.drawn_edges.map((edge) => ({
-      from_id: edge.from_node_id,
-      to_id: edge.to_node_id,
-    }))
-  );
+  const edges: Array<GraphEdge> = [];
+  const seenEdges = new Set<string>();
+  for (const { from_node_id, to_node_id } of snapshot.drawn_edges) {
+    const key = `${from_node_id}->${to_node_id}`;
+    if (seenEdges.has(key)) continue;
+
+    seenEdges.add(key);
+    edges.push({ from_id: from_node_id, to_id: to_node_id });
+  }
+
   const levels = prerequisiteDepths(
     snapshot.nodes.map((node) => node.id),
     edges
@@ -53,6 +52,7 @@ export function buildObjectiveGraph(
 
     return {
       id: node.id,
+      // The walkthrough renderer keys nodes by slug, which requests lack.
       slug: node.id,
       title: nodeLabel(node),
       summary: isRequest ? node.summary : (guide?.summary ?? null),
@@ -85,16 +85,6 @@ export function defaultTargetId(snapshot: Pick<ObjectiveSnapshot, "nodes">) {
       )
       .at(0)?.id ?? null
   );
-}
-
-function dedupe(edges: Array<GraphEdge>): Array<GraphEdge> {
-  const seen = new Set<string>();
-  return edges.filter((edge) => {
-    const key = `${edge.from_id}->${edge.to_id}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
 }
 
 // Longest prerequisite path keeps every parent below its dependents, even when

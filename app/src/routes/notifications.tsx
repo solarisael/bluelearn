@@ -102,7 +102,6 @@ function NotificationsPage({ hash, initialView }: NotificationsPageProps) {
 
   const focused = rows.find(({ item }) => notificationAnchor(item.id) === hash);
 
-  // Load pages until the linked row shows, then scroll to it and mark it read.
   useEffect(() => {
     if (!hash || shownHashRef.current === hash) return;
 

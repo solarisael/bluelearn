@@ -129,7 +129,6 @@ export async function removeRole(
   await assertOk(res);
 }
 
-// List one page of role data for users
 export async function fetchRoleTable(
   query: TableQuery,
   { signal }: FetchOptions = {}
@@ -140,7 +139,6 @@ export async function fetchRoleTable(
   return res.json();
 }
 
-// List one page of member/profile data
 export async function fetchMembersTable(
   query: TableQuery,
   { signal }: FetchOptions = {}
@@ -151,7 +149,6 @@ export async function fetchMembersTable(
   return res.json();
 }
 
-// Get one page of data for the assignments table
 export async function fetchAssignmentsTable(
   query: TableQuery,
   { signal }: FetchOptions = {}

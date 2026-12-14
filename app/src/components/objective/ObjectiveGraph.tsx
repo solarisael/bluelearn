@@ -107,7 +107,6 @@ export function ObjectiveGraph({
   }
 
   const selected = nodes.get(selectedNode.id)!;
-  // Closed, the panel folds into a rail; the rail opens on the default node.
   const isOpen = selectedId !== null;
 
   return (

@@ -107,7 +107,6 @@ describe("dashboard roles page", () => {
 
     await waitFor(() => expect(removeRole).toHaveBeenCalledTimes(1));
     expect(removeRole).toHaveBeenCalledWith("user-a", "curator");
-    expect(removeRole).not.toHaveBeenCalledWith("user-a", "verifier");
     expect(addRole).not.toHaveBeenCalled();
   });
 

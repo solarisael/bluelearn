@@ -56,9 +56,6 @@ export const requireUser: MiddlewareHandler<HonoEnv> = async (c, next) => {
   await next();
 };
 
-// Route guard for authoring mutations.
-// The middleware checks suspension through Supabase, then rejects the
-// request before the authoring mutation reaches the database.
 // Database RLS remains authoritative.
 export const requireUnsuspendedUser: MiddlewareHandler<HonoEnv> = async (
   c,

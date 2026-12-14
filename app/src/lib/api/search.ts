@@ -8,10 +8,9 @@ type FetchOptions = { signal?: AbortSignal };
 export type Collection = "guides" | "objectives";
 export type KnowledgeType = "theoretical" | "practical";
 
-// The filter selection the UI carries in state / the URL. `scope` narrows the
-// collections; `knowledgeType` only applies to guides.
 export type SearchFilters = {
   scope?: Collection;
+  // Applies only when searching guides alone.
   knowledgeType?: KnowledgeType;
 };
 
@@ -31,7 +30,7 @@ export function filtersToParams(
 
 export type SearchParams = {
   q: string;
-  // Which collections to search. Defaults to both.
+  // Defaults to both collections.
   collections?: Array<Collection>;
   page?: number;
   per_page?: number;

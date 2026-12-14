@@ -131,7 +131,6 @@ export function isNotificationTypeLive(type: NotificationType) {
   return type in notificationRenderers;
 }
 
-// The row's element id, and the hash that links to it.
 export function notificationAnchor(id: string) {
   return `notification-${id}`;
 }
@@ -157,17 +156,24 @@ function reviewDecision(
 function upvotes({ data, actor, count }: Notification): NotificationView {
   const title = text(data.title) ?? "your guide";
   const total = voteTotal(data);
-  const who = actorName(actor);
-  const others = count - 1;
-  const otherVoters = others === 1 ? "1 other" : `${others} others`;
+  let body: string;
+
+  if (total !== null) {
+    body = `${total} upvotes on "${title}"`;
+  } else {
+    const who = actorName(actor);
+    const others = count - 1;
+    const otherVoters = others === 1 ? "1 other" : `${others} others`;
+
+    body =
+      others === 0
+        ? `${who} upvoted "${title}"`
+        : `${who} and ${otherVoters} upvoted "${title}"`;
+  }
 
   return {
     title: "Upvote",
-    body: total
-      ? `${total} upvotes on "${title}"`
-      : others === 0
-        ? `${who} upvoted "${title}"`
-        : `${who} and ${otherVoters} upvoted "${title}"`,
+    body,
     target: guideTarget(data),
     icon: ThumbsUp,
   };

@@ -415,7 +415,6 @@ describe("Database Layer: Review Case Time Limits & Sweep", () => {
         body1.panel.find((p) => p.member_id === reviewer.userId)?.expires_at
       ).toBe(seat.expires_at);
 
-      // Submit a decision (seat becomes completed)
       const voteRes = await app.request(
         `/reviews/cases/${reviewCase.id}/decisions`,
         jsonAuth(reviewer.token, "POST", { decision: "approved" }),
@@ -429,11 +428,7 @@ describe("Database Layer: Review Case Time Limits & Sweep", () => {
         env
       );
       expect(res2.status).toBe(200);
-      const body2 = (await res2.json()) as {
-        viewer_seat_status: string;
-        viewer_expires_at: string | null;
-        panel: Array<{ member_id: string; expires_at: string | null }>;
-      };
+      const body2 = (await res2.json()) as typeof body1;
       expect(body2.viewer_seat_status).toBe("completed");
       expect(body2.viewer_expires_at).toBe(body1.viewer_expires_at);
       expect(

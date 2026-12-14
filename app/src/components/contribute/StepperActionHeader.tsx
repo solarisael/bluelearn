@@ -151,7 +151,6 @@ export const StepperActionHeader = ({
     onPublish?.();
   };
 
-  // batch submit feedback so it's more obvious for the user
   const submitLabel = guideCount > 1 ? `Submit All for Review` : publishLabel;
   const compactSubmitLabel = guideCount > 1 ? `Submit All` : "Submit";
 

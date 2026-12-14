@@ -335,14 +335,21 @@ function toSuggestion(
 }
 
 function publicationOf(context: CaseContext, suggestions: SuggestionRow[]) {
-  const count = (status: SuggestionRow["status"]) =>
-    suggestions.filter((s) => s.status === status).length;
-  const applied = suggestions.find((s) => s.applied_revision_id !== null);
+  let pending = 0;
+  let accepted = 0;
+  let publishedRevisionId: string | null = null;
+
+  for (const suggestion of suggestions) {
+    if (suggestion.status === "pending") pending++;
+    if (suggestion.status === "accepted") accepted++;
+    publishedRevisionId ??= suggestion.applied_revision_id;
+  }
+
   return {
-    pending_suggestions: count("pending"),
-    accepted_suggestions: count("accepted"),
-    awaiting_author: context.status === "in_review" && count("pending") > 0,
-    published_revision_id: applied?.applied_revision_id ?? null,
+    pending_suggestions: pending,
+    accepted_suggestions: accepted,
+    awaiting_author: context.status === "in_review" && pending > 0,
+    published_revision_id: publishedRevisionId,
   };
 }
 

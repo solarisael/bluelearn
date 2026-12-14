@@ -32,7 +32,6 @@ export const GuideSubmitModal = ({
   const [acceptGuidelines, setAcceptGuidelines] = useState(false);
   const [showGuidelines, setShowGuidelines] = useState(false);
 
-  // batch submit feedback
   const batch = guideCount > 1;
   const title = batch
     ? `Submit all ${guideCount} guides?`

@@ -122,7 +122,6 @@ function RouteComponent() {
         revisionData={revisionData}
       />
 
-      {/* MAIN */}
       <main className="min-w-0 px-4 pt-8 pb-6 md:px-10 lg:px-16">
         {isEdit && revision && (
           <div className="mb-6 inline-flex gap-1 border-b">

@@ -158,7 +158,6 @@ export const dashboardRouter = new Hono<HonoEnv>()
     }
   )
 
-  // Fetch one page of the roles table
   .get(
     "/roles",
     describeRoute({
@@ -180,7 +179,6 @@ export const dashboardRouter = new Hono<HonoEnv>()
     }
   )
 
-  // Fetch one page of the members table
   .get(
     "/members",
     describeRoute({
@@ -202,7 +200,6 @@ export const dashboardRouter = new Hono<HonoEnv>()
     }
   )
 
-  // Fetch one page of the assignments table
   .get(
     "/assignments",
     describeRoute({

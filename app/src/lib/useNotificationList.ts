@@ -41,7 +41,6 @@ export const NOTIFICATIONS_READ_EVENT = "bluelearn:notifications-read";
 
 const PAGE_SIZE = 20;
 
-// Shared by the bell panel and the notifications page.
 export function useNotificationList(initialView = FILTER_VIEWS[0]) {
   const [view, setView] = useState(initialView);
   const [items, setItems] = useState<Array<Notification>>([]);

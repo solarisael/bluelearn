@@ -59,7 +59,6 @@ export async function markNotificationRead(id: string) {
   await assertOk(res);
 }
 
-// Without a category, every unread notification is marked read.
 export async function markAllNotificationsRead(
   category?: NotificationCategory
 ) {

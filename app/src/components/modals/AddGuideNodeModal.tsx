@@ -57,13 +57,11 @@ export const AddGuideNodeModal = ({
     setRequestSummary("");
   }, [open]);
 
-  // g.id is the guide base id
   const availableGuides = guides.filter(
     (g): g is GuideListItem & { slug: string } =>
       !!g.slug && !existingGuideBaseIds.includes(g.id)
   );
 
-  // A guide picked on one tab leaves the other's list, so it lands once.
   const guideItems = (pickedOnOtherTab: Array<string>) =>
     availableGuides
       .filter((g) => !pickedOnOtherTab.includes(g.id))

@@ -13,12 +13,9 @@ export function SubObjectiveStep({ Stepper, target, objective }: Props) {
   return (
     <Stepper.Content step={target.slug}>
       <div className="flex min-h-0 flex-1 flex-col gap-6">
-        {/* ordered guides */}
         <ol className="m-0 flex w-full list-none flex-col gap-6 p-0">
           {target.guides.map((subobjective: any, index: number) => {
             const step = subobjective.guide;
-            // A request has no page yet, and neither does a guide whose base
-            // never got a slug.
             const canOpen = !step.isRequest && step.slug !== null;
 
             const guide = {
