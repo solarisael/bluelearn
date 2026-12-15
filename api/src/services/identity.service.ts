@@ -5,6 +5,7 @@ import type {
   UpdateProfileInput,
 } from "@bluelearn/schemas";
 import type { Database } from "../database.types";
+import { selectInBatches } from "../lib/batch";
 import { ServiceError } from "../lib/service-error";
 
 type DB = SupabaseClient<Database>;
@@ -310,10 +311,13 @@ export async function getProfileStats(
   let upvotes = 0;
   let downvotes = 0;
   if (guideIds.length > 0) {
-    const tallies = await supabase
-      .from("guide_vote_tallies")
-      .select("upvotes, downvotes")
-      .in("guide_id", guideIds);
+    const tallies = await selectInBatches(guideIds, (ids) =>
+      supabase
+        .from("guide_vote_tallies")
+        .select("upvotes, downvotes")
+        .in("guide_id", ids)
+    );
+
     if (tallies.error) fail(tallies.error);
     for (const t of tallies.data ?? []) {
       upvotes += t.upvotes ?? 0;
@@ -339,30 +343,24 @@ export async function getProfileStats(
   if (objectiveRevs.error) fail(objectiveRevs.error);
   const contributions = (guideRevs.count ?? 0) + (objectiveRevs.count ?? 0);
 
-  const seats = await supabase
-    .from("panel_members")
-    .select("id")
-    .eq("member_id", userId);
-  if (seats.error) fail(seats.error);
-  const seatIds = (seats.data ?? []).map((s) => s.id);
+  const decisions = await supabase
+    .from("review_decisions")
+    .select("id, panel_members!inner(member_id)", {
+      count: "exact",
+      head: true,
+    })
+    .eq("panel_members.member_id", userId);
 
-  let reviews = 0;
-  if (seatIds.length > 0) {
-    const decisions = await supabase
-      .from("review_decisions")
-      .select("id", { count: "exact", head: true })
-      .in("panel_member_id", seatIds);
-    if (decisions.error) fail(decisions.error);
-    reviews = decisions.count ?? 0;
-  }
+  if (decisions.error) fail(decisions.error);
 
-  return { upvotes, downvotes, contributions, reviews };
+  return { upvotes, downvotes, contributions, reviews: decisions.count ?? 0 };
 }
 
 export type ProfileActivityRow = {
   content_kind: "guide" | "objective" | "review";
   is_variant: boolean;
   is_creation: boolean;
+  is_current_author?: boolean;
   title: string;
   change_summary: string | null;
   created_at: string;
@@ -431,18 +429,26 @@ export async function getProfileActivity(
     const revIds = myGuideRevs.map((r) => r.id);
 
     const [guides, allRevs, links] = await Promise.all([
-      supabase
-        .from("guides")
-        .select("id, slug, guide_base_id")
-        .in("id", guideIds),
-      supabase
-        .from("guide_revisions")
-        .select("id, guide_id, created_at, revised_from_revision_id")
-        .in("guide_id", guideIds),
-      supabase
-        .from("guide_review_cases")
-        .select("guide_revision_id, case_id")
-        .in("guide_revision_id", revIds),
+      selectInBatches(guideIds, (ids) =>
+        supabase
+          .from("guides")
+          .select(
+            "id, slug, guide_base_id, status, current_revision_id, author_id"
+          )
+          .in("id", ids)
+      ),
+      selectInBatches(guideIds, (ids) =>
+        supabase
+          .from("guide_revisions")
+          .select("id, guide_id, created_at, revised_from_revision_id")
+          .in("guide_id", ids)
+      ),
+      selectInBatches(revIds, (ids) =>
+        supabase
+          .from("guide_review_cases")
+          .select("guide_revision_id, case_id")
+          .in("guide_revision_id", ids)
+      ),
     ]);
     if (guides.error) fail(guides.error);
     if (allRevs.error) fail(allRevs.error);
@@ -451,27 +457,24 @@ export async function getProfileActivity(
     const baseIds = [
       ...new Set((guides.data ?? []).map((g) => g.guide_base_id)),
     ];
-    const bases = await supabase
-      .from("guide_bases")
-      .select("id, slug, canonical_guide_id")
-      .in("id", baseIds);
+    const bases = await selectInBatches(baseIds, (ids) =>
+      supabase
+        .from("guide_bases")
+        .select("id, slug, canonical_guide_id, status")
+        .in("id", ids)
+    );
+
     if (bases.error) fail(bases.error);
 
-    const caseIds = (links.data ?? []).map((l) => l.case_id);
-    const cases =
-      caseIds.length > 0
-        ? await supabase
-            .from("review_cases")
-            .select("id, status")
-            .in("id", caseIds)
-        : { data: [], error: null };
+    const caseIds = [...new Set((links.data ?? []).map((l) => l.case_id))];
+    const cases = await selectInBatches(caseIds, (ids) =>
+      supabase.from("review_cases").select("id, status").in("id", ids)
+    );
+
     if (cases.error) fail(cases.error);
 
     const guideById = new Map((guides.data ?? []).map((g) => [g.id, g]));
-    const canonicalByBase = new Map(
-      (bases.data ?? []).map((b) => [b.id, b.canonical_guide_id])
-    );
-    const slugByBase = new Map((bases.data ?? []).map((b) => [b.id, b.slug]));
+    const baseById = new Map((bases.data ?? []).map((base) => [base.id, base]));
     const caseByRev = new Map(
       (links.data ?? []).map((l) => [l.guide_revision_id, l.case_id])
     );
@@ -514,18 +517,26 @@ export async function getProfileActivity(
             ? "published"
             : (caseStatus ?? "submitted");
 
-      // It's a variant when its guide base has a canonical guide that isn't itself.
-      const canonical = guide ? canonicalByBase.get(guide.guide_base_id) : null;
+      const base = guide && baseById.get(guide.guide_base_id);
+      const canonical = base?.canonical_guide_id;
+
       rows.push({
         content_kind: "guide",
         is_variant: canonical != null && canonical !== guide?.id,
         is_creation: isCreation(rev.id, rev.guide_id),
+        is_current_author:
+          status === "published" &&
+          guide?.author_id === userId &&
+          guide.status === "published" &&
+          guide.current_revision_id === rev.id &&
+          base?.status === "published" &&
+          canonical === guide.id,
         title: rev.title ?? "Untitled",
         change_summary: rev.change_summary,
         created_at: rev.created_at,
         status,
         target_slug: guide?.slug ?? null,
-        base_slug: guide ? (slugByBase.get(guide.guide_base_id) ?? null) : null,
+        base_slug: base?.slug ?? null,
         review_case_id: caseId,
         revision_id: rev.id,
         subjects: [],
@@ -545,17 +556,24 @@ export async function getProfileActivity(
       ...new Set(myObjectiveRevs.map((r) => r.objective_id)),
     ];
     const [objectives, allRevs] = await Promise.all([
-      supabase.from("objectives").select("id, slug").in("id", objectiveIds),
-      supabase
-        .from("objective_revisions")
-        .select("id, objective_id, created_at")
-        .in("objective_id", objectiveIds),
+      selectInBatches(objectiveIds, (ids) =>
+        supabase
+          .from("objectives")
+          .select("id, slug, status, created_by, current_revision_id")
+          .in("id", ids)
+      ),
+      selectInBatches(objectiveIds, (ids) =>
+        supabase
+          .from("objective_revisions")
+          .select("id, objective_id, created_at")
+          .in("objective_id", ids)
+      ),
     ]);
     if (objectives.error) fail(objectives.error);
     if (allRevs.error) fail(allRevs.error);
 
-    const slugById = new Map(
-      (objectives.data ?? []).map((o) => [o.id, o.slug])
+    const objectiveById = new Map(
+      (objectives.data ?? []).map((o) => [o.id, o])
     );
     const firstRev = findEarliestRevisionByParent(
       allRevs.data ?? [],
@@ -563,15 +581,21 @@ export async function getProfileActivity(
     );
 
     for (const rev of myObjectiveRevs) {
+      const objective = objectiveById.get(rev.objective_id);
+
       rows.push({
         content_kind: "objective",
         is_variant: false,
         is_creation: firstRev.get(rev.objective_id) === rev.id,
+        is_current_author:
+          objective?.created_by === userId &&
+          objective.status === "published" &&
+          objective.current_revision_id === rev.id,
         title: rev.title ?? "Untitled",
         change_summary: rev.change_summary,
         created_at: rev.created_at,
         status: rev.status,
-        target_slug: slugById.get(rev.objective_id) ?? null,
+        target_slug: objective?.slug ?? null,
         base_slug: null,
         review_case_id: null,
         revision_id: rev.id,
@@ -590,10 +614,13 @@ export async function getProfileActivity(
 
   if (mySeats.length > 0) {
     const seatIds = mySeats.map((s) => s.id);
-    const decisions = await supabase
-      .from("review_decisions")
-      .select("panel_member_id, created_at")
-      .in("panel_member_id", seatIds);
+    const decisions = await selectInBatches(seatIds, (ids) =>
+      supabase
+        .from("review_decisions")
+        .select("panel_member_id, created_at")
+        .in("panel_member_id", ids)
+    );
+
     if (decisions.error) fail(decisions.error);
     const myDecisions = decisions.data ?? [];
 
@@ -608,10 +635,10 @@ export async function getProfileActivity(
         ),
       ];
 
-      const panels = await supabase
-        .from("review_panels")
-        .select("id, case_id")
-        .in("id", panelIds);
+      const panels = await selectInBatches(panelIds, (ids) =>
+        supabase.from("review_panels").select("id, case_id").in("id", ids)
+      );
+
       if (panels.error) fail(panels.error);
       const caseByPanel = new Map(
         (panels.data ?? []).map((p) => [p.id, p.case_id])
@@ -619,11 +646,15 @@ export async function getProfileActivity(
       const caseIds = [...new Set([...caseByPanel.values()])];
 
       const [cases, links] = await Promise.all([
-        supabase.from("review_cases").select("id, status").in("id", caseIds),
-        supabase
-          .from("guide_review_cases")
-          .select("case_id, guide_revision_id")
-          .in("case_id", caseIds),
+        selectInBatches(caseIds, (ids) =>
+          supabase.from("review_cases").select("id, status").in("id", ids)
+        ),
+        selectInBatches(caseIds, (ids) =>
+          supabase
+            .from("guide_review_cases")
+            .select("case_id, guide_revision_id")
+            .in("case_id", ids)
+        ),
       ]);
       if (cases.error) fail(cases.error);
       if (links.error) fail(links.error);
@@ -632,18 +663,24 @@ export async function getProfileActivity(
         (links.data ?? []).map((l) => [l.case_id, l.guide_revision_id])
       );
       const revIds = [...new Set([...revByCase.values()])];
-      const revs = await supabase
-        .from("guide_revisions")
-        .select("id, title, change_summary, guide_id")
-        .in("id", revIds);
+      const revs = await selectInBatches(revIds, (ids) =>
+        supabase
+          .from("guide_revisions")
+          .select("id, title, change_summary, guide_id")
+          .in("id", ids)
+      );
+
       if (revs.error) fail(revs.error);
       const guideIds = [...new Set((revs.data ?? []).map((r) => r.guide_id))];
-      const guides = await supabase
-        .from("guides")
-        // Explicit fkey: guide_bases.canonical_guide_id points back at guides,
-        // so a bare embed is ambiguous.
-        .select("id, slug, guide_bases!guides_guide_base_id_fkey(slug)")
-        .in("id", guideIds);
+      const guides = await selectInBatches(guideIds, (ids) =>
+        supabase
+          .from("guides")
+          // Explicit fkey: guide_bases.canonical_guide_id points back at guides,
+          // so a bare embed is ambiguous.
+          .select("id, slug, guide_bases!guides_guide_base_id_fkey(slug)")
+          .in("id", ids)
+      );
+
       if (guides.error) fail(guides.error);
 
       const statusByCase = new Map(
@@ -688,16 +725,19 @@ export async function getProfileActivity(
     }
   }
 
-  // Batch-fetch subject tags for all guide revision rows in one query.
   const guideRevisionIds = rows
     .filter((r) => r.content_kind === "guide" && r.revision_id !== null)
     .map((r) => r.revision_id as string);
 
   if (guideRevisionIds.length > 0) {
-    const { data: tagData, error: tagError } = await supabase
-      .from("guide_revision_subjects")
-      .select("guide_revision_id, subjects(slug, name)")
-      .in("guide_revision_id", guideRevisionIds);
+    const { data: tagData, error: tagError } = await selectInBatches(
+      guideRevisionIds,
+      (ids) =>
+        supabase
+          .from("guide_revision_subjects")
+          .select("guide_revision_id, subjects(slug, name)")
+          .in("guide_revision_id", ids)
+    );
 
     if (tagError) fail(tagError);
 

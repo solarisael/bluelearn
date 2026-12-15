@@ -5,7 +5,11 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { profileActivitySearchSchema } from "@bluelearn/schemas";
-import type { ProfileActivitySearch } from "@bluelearn/schemas";
+import { ArrowUpRight } from "lucide-react";
+import type {
+  ProfileActivityItem,
+  ProfileActivitySearch,
+} from "@bluelearn/schemas";
 import { useAuth } from "@/lib/authContext";
 import { getAvatarUrl, getInitials } from "@/lib/profile";
 import { cn } from "@/lib/utils";
@@ -79,62 +83,63 @@ function ProfilePage() {
   return (
     <section className="border-b bg-background py-4">
       <ProfileTabs username={profile.username} />
-      <div className="mb-item flex flex-col items-center gap-item lg:flex-row lg:justify-between">
-        <div className="flex w-full min-w-0 flex-1 items-center gap-4 sm:gap-5">
-          <Avatar className="size-20 shrink-0 bg-muted sm:size-28">
-            <AvatarImage
-              src={getAvatarUrl(profile.id)}
-              alt={profile.display_name ?? profile.username}
-            />
-            <AvatarFallback className="bg-muted text-2xl font-bold">
-              {initials}
-            </AvatarFallback>
-          </Avatar>
-          <div className="flex min-w-0 flex-col">
-            <h1 className="wrap-anywhere">
-              {profile.display_name ?? profile.username}
-            </h1>
-            <p className="text-sm wrap-anywhere text-muted-foreground">
-              @{profile.username}
-            </p>
-
-            {roles.length > 0 && (
-              <ul className="mt-2.5 flex flex-wrap items-center gap-2">
-                {roles.map((role) => (
-                  <li key={role}>
-                    <Badge
-                      variant="outline"
-                      className="mono-micro rounded-full border border-badge-border bg-badge tracking-[0.08em] text-badge-foreground"
-                    >
-                      {role}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {profile.bio && (
-              <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                {profile.bio}
+      <header className="flex flex-col gap-item py-item lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-flow">
+            <Avatar className="size-16 shrink-0 bg-muted sm:size-24">
+              <AvatarImage
+                src={getAvatarUrl(profile.id)}
+                alt={profile.display_name ?? profile.username}
+              />
+              <AvatarFallback className="type-heading bg-muted">
+                {initials}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <h1 className="wrap-anywhere">
+                {profile.display_name ?? profile.username}
+              </h1>
+              <p className="text-sm wrap-anywhere text-muted-foreground">
+                @{profile.username}
               </p>
-            )}
+            </div>
           </div>
+
+          {roles.length > 0 && (
+            <ul className="mt-flow flex flex-wrap items-center gap-lead">
+              {roles.map((role) => (
+                <li key={role}>
+                  <Badge
+                    variant="outline"
+                    className="mono-micro rounded-full border border-badge-border bg-badge tracking-[0.08em] text-badge-foreground"
+                  >
+                    {role}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {profile.bio && (
+            <p className="mt-flow max-w-prose text-sm leading-relaxed wrap-anywhere text-muted-foreground">
+              {profile.bio}
+            </p>
+          )}
         </div>
 
-        <ul className="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:gap-8">
+        <dl className="grid grid-cols-2 gap-flow sm:flex sm:flex-wrap sm:gap-item lg:shrink-0">
           {statsRows.map((stat) => (
-            <li
-              key={stat.label}
-              className="flex items-center justify-between gap-2 sm:flex-col sm:gap-1"
-            >
-              <p className="text-sm text-muted-foreground">{stat.label}</p>
-              <p className="type-heading tabular-nums">{stat.value}</p>
-            </li>
+            <div key={stat.label} className="flex flex-col gap-lead">
+              <dt className="type-label text-muted-foreground">{stat.label}</dt>
+              <dd className="type-heading tabular-nums">{stat.value}</dd>
+            </div>
           ))}
-        </ul>
-      </div>
+        </dl>
+      </header>
 
-      <Separator className="mb-8 bg-border" />
+      <Separator className="mb-item bg-border" />
+
+      <RecentWork activity={activity} />
 
       {is_owner && user?.id === profile.id && (
         <section aria-labelledby="followed-subjects-heading" className="mb-8">
@@ -182,6 +187,73 @@ function ProfilePage() {
           })
         }
       />
+    </section>
+  );
+}
+
+function RecentWork({
+  activity,
+}: {
+  activity: ReadonlyArray<ProfileActivityItem>;
+}) {
+  const items: Array<{
+    kind: "Guide" | "Learning path";
+    slug: string;
+    title: string;
+  }> = [];
+  let hasGuide = false;
+  let hasPath = false;
+
+  for (const row of activity) {
+    if (row.status !== "published" || !row.is_current_author) continue;
+
+    if (!hasGuide && row.content_kind === "guide" && row.base_slug?.trim()) {
+      items.push({ kind: "Guide", slug: row.base_slug, title: row.title });
+      hasGuide = true;
+    } else if (
+      !hasPath &&
+      row.content_kind === "objective" &&
+      row.target_slug?.trim()
+    ) {
+      items.push({
+        kind: "Learning path",
+        slug: row.target_slug,
+        title: row.title,
+      });
+      hasPath = true;
+    }
+
+    if (hasGuide && hasPath) break;
+  }
+
+  if (items.length === 0) return null;
+
+  return (
+    <section aria-labelledby="recent-work-heading" className="mb-group">
+      <h2 id="recent-work-heading" className="mb-flow">
+        Recent work
+      </h2>
+      <ul className="grid grid-cols-1 gap-flow sm:grid-cols-2">
+        {items.map(({ kind, slug, title }) => (
+          <li key={kind} className="min-w-0">
+            <Link
+              to={kind === "Guide" ? "/guides/$slug" : "/objectives/$slug"}
+              params={{ slug }}
+              preload={false}
+              className="surface flex h-full min-w-0 items-start justify-between bg-card p-flow hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <span className="flex min-w-0 flex-col gap-lead">
+                <span className="type-label text-primary">{kind}</span>
+                <span className="type-subheading wrap-anywhere">{title}</span>
+              </span>
+              <ArrowUpRight
+                aria-hidden="true"
+                className="size-4 shrink-0 text-primary"
+              />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

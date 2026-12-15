@@ -61,6 +61,7 @@ export const profileActivityItemSchema = z.object({
   content_kind: activityContentKindSchema,
   is_variant: z.boolean(),
   is_creation: z.boolean(),
+  is_current_author: z.boolean().optional(),
   title: z.string(),
   change_summary: z.string().nullable(),
   created_at: z.iso.datetime({ offset: true }),
