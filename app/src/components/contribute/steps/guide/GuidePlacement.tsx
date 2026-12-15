@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { MarkerType } from "@xyflow/react";
 import type { Edge } from "@xyflow/react";
-import type { GraphHit } from "@/components/graph/GuideGraph";
+import type { GraphHit } from "@/components/graph/graphHit";
 
 import type { GuideListItem } from "@bluelearn/schemas";
 import type { CheckedGuide } from "@/lib/guideCheck";

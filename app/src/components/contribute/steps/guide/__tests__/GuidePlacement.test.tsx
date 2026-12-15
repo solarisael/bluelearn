@@ -17,7 +17,7 @@ import type { CheckedGuide } from "@/lib/guideCheck";
 import type { ObjectivePlacement } from "@/components/contribute/steps/guide/usePlacement";
 
 import { GuidePlacement } from "@/components/contribute/steps/guide/GuidePlacement";
-import { PLACE_REACH } from "@/components/graph/GuideGraph";
+import { PLACE_REACH } from "@/components/graph/graphHit";
 
 vi.hoisted(() => vi.stubEnv("VITE_API_BASE", "http://api.test"));
 

@@ -3,13 +3,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as XyflowReact from "@xyflow/react";
 import type { Walkthrough } from "@bluelearn/schemas";
-import type { GraphHit } from "@/components/graph/GuideGraph";
-import {
-  GuideGraph,
-  LABEL_BOX,
-  PLACE_REACH,
-  layoutSignature,
-} from "@/components/graph/GuideGraph";
+import type { GraphHit } from "@/components/graph/graphHit";
+import { PLACE_REACH } from "@/components/graph/graphHit";
+import { GuideGraph, layoutSignature } from "@/components/graph/GuideGraph";
+import { LABEL_BOX } from "@/lib/graph/arrowPath";
 import { WalkthroughGraph } from "@/components/graph/WalkthroughGraph";
 import * as graphLayout from "@/lib/useGraphLayout";
 
