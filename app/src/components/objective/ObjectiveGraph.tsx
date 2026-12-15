@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Clock, Layers, PanelLeftOpen } from "lucide-react";
 import type {
@@ -15,7 +15,12 @@ import { WalkthroughNode } from "@/components/graph/WalkthroughNode";
 import { WalkthroughPanel } from "@/components/graph/WalkthroughPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { buildObjectiveGraph, defaultTargetId } from "@/lib/objectiveGraph";
+import {
+  buildFocusedObjectivePath,
+  buildObjectiveGraph,
+  defaultTargetId,
+} from "@/lib/objectiveGraph";
+import { cn } from "@/lib/utils";
 
 const nodeTypes = { walkthroughNode: WalkthroughNode };
 
@@ -81,11 +86,22 @@ export function ObjectiveGraph({
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [focusRootId, setFocusRootId] = useState<string | null>(null);
+  const mapId = useId();
 
   const selectedNode =
     walkthrough.nodes.find((node) => node.id === selectedId) ??
     walkthrough.nodes.find((node) => node.id === defaultId);
   const selectedNodeId = selectedNode?.id;
+  const pathRootId = focusRootId ?? selectedNodeId;
+  const focusPath = useMemo(
+    () =>
+      !preview && pathRootId
+        ? buildFocusedObjectivePath(walkthrough, steps, pathRootId)
+        : null,
+    [preview, pathRootId, walkthrough, steps]
+  );
+  const focusedPath = focusRootId ? focusPath : null;
 
   const getNodeState = useCallback(
     (id: string) => ({
@@ -116,32 +132,76 @@ export function ObjectiveGraph({
   }
 
   const selected = nodes.get(selectedNode.id)!;
-  const count = walkthrough.nodes.length;
+  const visibleWalkthrough = focusedPath?.walkthrough ?? walkthrough;
+  const count = visibleWalkthrough.nodes.length;
   const mapSize = count <= 3 ? "small" : count <= 12 ? "medium" : "large";
+  const cameraNodeId = focusedPath ? selectedNode.id : selectedId;
+
+  const canvas = (
+    <GuideGraph
+      key={focusedPath?.root.id ?? "full"}
+      walkthroughData={visibleWalkthrough}
+      targetSlug={objective.slug}
+      hoveredGuide={hoveredId}
+      onHoverGuide={setHoveredId}
+      nodeType="walkthroughNode"
+      nodeTypes={nodeTypes}
+      getNodeState={getNodeState}
+      onNodeClick={onSelect}
+      focusNodeId={preview ? undefined : cameraNodeId}
+      initialNodeId={selectedNode.id}
+      isFullscreen={isFullscreen}
+      onToggleFullscreen={() => setIsFullscreen((value) => !value)}
+      showFitView={count > 1}
+    />
+  );
   const graph = (
     <div
       data-map-size={isFullscreen ? undefined : preview ? "small" : mapSize}
-      className={
-        isFullscreen
-          ? "fixed inset-0 z-50 bg-background"
-          : "min-w-0 overflow-hidden bg-background"
-      }
+      className={cn(
+        "bg-background",
+        isFullscreen ? "fixed inset-0 z-50" : "min-w-0 overflow-hidden",
+        !preview && "flex flex-col"
+      )}
     >
-      <GuideGraph
-        walkthroughData={walkthrough}
-        targetSlug={objective.slug}
-        hoveredGuide={hoveredId}
-        onHoverGuide={setHoveredId}
-        nodeType="walkthroughNode"
-        nodeTypes={nodeTypes}
-        getNodeState={getNodeState}
-        onNodeClick={onSelect}
-        focusNodeId={preview ? undefined : selectedId}
-        initialNodeId={selectedNode.id}
-        isFullscreen={isFullscreen}
-        onToggleFullscreen={() => setIsFullscreen((value) => !value)}
-        showFitView={walkthrough.nodes.length > 1}
-      />
+      {focusPath && (
+        <div className="flex items-start gap-flow border-b px-flow py-lead">
+          <Button
+            type="button"
+            variant="outline"
+            aria-controls={mapId}
+            onClick={() => {
+              setHoveredId(null);
+              setFocusRootId(focusedPath ? null : focusPath.root.id);
+            }}
+            className="min-h-(--demo-control) bg-card px-flow text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring dark:bg-card"
+          >
+            {focusedPath ? "Show full map" : "Focus path"}
+          </Button>
+          <p
+            role="status"
+            className="min-w-0 self-center text-sm wrap-anywhere"
+          >
+            {focusedPath ? (
+              <>
+                Focused on <strong>{focusedPath.root.title}</strong>
+                <span className="block tabular-nums">
+                  Showing {count} of {walkthrough.nodes.length} steps
+                </span>
+              </>
+            ) : (
+              <>Full map · {count} steps</>
+            )}
+          </p>
+        </div>
+      )}
+      {preview ? (
+        canvas
+      ) : (
+        <div id={mapId} className="min-h-0 flex-1">
+          {canvas}
+        </div>
+      )}
     </div>
   );
 
@@ -190,7 +250,7 @@ export function ObjectiveGraph({
       <div data-demo="reader-page" className="flex flex-col md:grid">
         <PathSidebar
           objective={objective}
-          steps={steps}
+          steps={focusedPath?.steps ?? steps}
           onSelect={onSelect}
           detail={selectedNode}
           guideSlug={selected.guideSlug}

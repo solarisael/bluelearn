@@ -3,7 +3,9 @@ import type {
   ObjectiveSnapshot,
   Walkthrough,
 } from "@bluelearn/schemas";
+import type { LayoutGraph } from "@/lib/useGraphLayout";
 import { buildSubObjectives, nodeLabel } from "@/lib/objectiveSnapshot";
+import { getTargetPrerequisiteWalkthrough } from "@/lib/useGraphLayout";
 
 type GraphEdge = Walkthrough["edges"][number];
 
@@ -70,6 +72,44 @@ export function buildObjectiveGraph(
     steps,
     nodes,
     defaultId: defaultTargetId(snapshot) ?? snapshot.nodes.at(0)?.id ?? null,
+  };
+}
+
+export function buildFocusedObjectivePath(
+  walkthrough: LayoutGraph,
+  steps: ObjectiveSnapshot["nodes"],
+  rootId: string
+) {
+  if (walkthrough.nodes.length < 2) return null;
+
+  const focused = getTargetPrerequisiteWalkthrough(walkthrough, rootId);
+
+  if (
+    !focused.nodes.length ||
+    focused.nodes.length === walkthrough.nodes.length
+  )
+    return null;
+
+  const root = focused.nodes.find((node) => node.id === rootId)!;
+  const ids = new Set(focused.nodes.map((node) => node.id));
+  const readingEdges = walkthrough.readingOrder?.edges.filter(
+    ({ from_id, to_id }) => ids.has(from_id) && ids.has(to_id)
+  );
+  const readingOrder = readingEdges?.length
+    ? {
+        edges: readingEdges,
+        rows: graphDepths(
+          Array.from(ids),
+          focused.edges.concat(readingEdges),
+          new Map(focused.nodes.map((node) => [node.id, node.level]))
+        ),
+      }
+    : undefined;
+
+  return {
+    root,
+    walkthrough: { ...focused, readingOrder },
+    steps: steps.filter((step) => ids.has(step.id)),
   };
 }
 
