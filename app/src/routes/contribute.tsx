@@ -1,12 +1,15 @@
 import {
   createFileRoute,
+  redirect,
   useNavigate,
   useRouter,
 } from "@tanstack/react-router";
 
 import type { ContributionType } from "@/types/contributions";
 import ContributionFlow from "@/components/contribute/ContributionFlow";
-import { requireSession } from "@/lib/auth";
+import { getSession, requireSession } from "@/lib/auth";
+import { getGuide } from "@/lib/api/guides";
+import { flows } from "@/lib/contributionFlow";
 import { useAuth, useSuspensionStatus } from "@/lib/authContext";
 import { RejectionFeedback } from "@/components/review/RejectionFeedback";
 import { ErrorFallback } from "@/components/ErrorFallback";
@@ -56,7 +59,33 @@ export const Route = createFileRoute("/contribute")({
         ),
   }),
   ssr: false,
-  beforeLoad: requireSession,
+  beforeLoad: async ({ search }) => {
+    if (search.contributionType !== "variant" || !search.slug || search.draft) {
+      return requireSession();
+    }
+
+    const { data } = await getSession();
+
+    if (!data.session) {
+      throw redirect({ to: "/login", search: { teach: search.slug } });
+    }
+  },
+  loaderDeps: ({ search }) => ({
+    base:
+      search.contributionType === "variant" && !search.draft
+        ? search.slug
+        : undefined,
+  }),
+  loader: async ({ deps, abortController }) => {
+    if (!deps.base) return null;
+
+    const guide = await getGuide(deps.base, { signal: abortController.signal });
+
+    if (guide.is_official)
+      throw new Error("This guide does not accept other explanations.");
+
+    return { slug: guide.slug, disclaimers: guide.disclaimers };
+  },
   validateSearch: (search: Record<string, unknown>): ContributeSearch => {
     const draft = typeof search.draft === "string" ? search.draft : undefined;
     const kind =
@@ -131,8 +160,8 @@ function ContributePage() {
     todoTitle,
     todoSummary,
     todos,
-    slug,
   } = Route.useSearch();
+  const baseGuide = Route.useLoaderData();
   const navigate = useNavigate({ from: Route.fullPath });
   const router = useRouter();
 
@@ -144,15 +173,7 @@ function ContributePage() {
       search: (prev) => ({
         ...prev,
         contributionType: newType,
-        // Set the initial step for the selected contribution type
-        step:
-          newType === "guide"
-            ? "guide-details"
-            : newType === "variant"
-              ? "variant-details"
-              : newType === "objective"
-                ? "objective-details"
-                : "guide-request-details",
+        step: flows[newType][0].id,
       }),
       replace: true,
     });
@@ -195,6 +216,7 @@ function ContributePage() {
     <section className="relative flex min-h-[max(calc(100vh-65px),750px)] gap-8 border-b bg-background pt-8">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <ContributionFlow
+          key={draft ?? baseGuide?.slug}
           type={type}
           setType={handleTypeChange}
           step={step}
@@ -207,7 +229,7 @@ function ContributePage() {
           todoTitle={draft ? undefined : todoTitle}
           todoSummary={draft ? undefined : todoSummary}
           todoIds={todoIds}
-          slug={slug}
+          baseGuide={baseGuide}
         />
       </div>
       {draft && <RejectionFeedback draftId={draft} />}

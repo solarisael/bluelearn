@@ -9,7 +9,7 @@ export const flows = {
   ],
 
   variant: [
-    { id: "variant-info", title: "Variant Info" },
+    { id: "variant-info", title: "Your explanation" },
     { id: "preview-variant", title: "Preview" },
   ],
 

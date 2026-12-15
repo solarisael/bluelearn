@@ -29,12 +29,7 @@ import { OrderTargetGuides } from "@/components/contribute/steps/objective/Order
 import { PreviewObjective } from "@/components/contribute/steps/objective/PreviewObjective";
 import { GuideRequestDetails } from "@/components/contribute/steps/GuideRequestDetails";
 
-import {
-  addGuideVariant,
-  createGuide,
-  getGuide,
-  listGuides,
-} from "@/lib/api/guides";
+import { addGuideVariant, createGuide, listGuides } from "@/lib/api/guides";
 import { listSubjects } from "@/lib/api/subjects";
 import { flows, typeStep } from "@/lib/contributionFlow";
 import { uploadMedia } from "@/lib/api/media";
@@ -82,7 +77,10 @@ type PropTypes = {
   todoTitle?: string;
   todoSummary?: string;
   todoIds: Array<string>;
-  slug?: string;
+  baseGuide?: {
+    slug: string;
+    disclaimers: VariantContribution["disclaimers"];
+  } | null;
 };
 
 type MultiGuide = GuideContribution & {
@@ -257,7 +255,7 @@ export default function ContributionFlow({
   todoTitle,
   todoSummary,
   todoIds,
-  slug,
+  baseGuide,
 }: PropTypes) {
   const [guideContData, setGuideContData] = useState<Array<MultiGuide>>(() => {
     if (draftId || todoTitle) {
@@ -304,31 +302,32 @@ export default function ContributionFlow({
     () => guideContData[0]?.localDraftId ?? ""
   );
 
-  const [variantLocalDraftId] = useState<string>(() => createLocalDraftId());
+  const [storedTake] = useState(() => {
+    if (draftId) return;
 
+    return getStoredDraftsByType("variant").find(
+      (draft) =>
+        !draft.revisionId &&
+        (!baseGuide || draft.data.baseGuide === baseGuide.slug)
+    );
+  });
+  const [variantLocalDraftId] = useState(
+    () => storedTake?.localDraftId ?? createLocalDraftId()
+  );
   const [variantContData, setVariantContData] = useState<VariantContribution>(
     () => {
-      if (draftId) {
-        return createVariantContData();
+      if (storedTake) return storedTake.data;
+
+      const take = createVariantContData();
+
+      if (baseGuide) {
+        take.baseGuide = baseGuide.slug;
+        take.disclaimers = baseGuide.disclaimers;
       }
 
-      const storedVariants = getStoredDraftsByType("variant");
-
-      return storedVariants[0]?.data ?? createVariantContData();
+      return take;
     }
   );
-
-  useEffect(() => {
-    if (slug && !variantContData.baseGuide) {
-      getGuide(slug).then((guide) =>
-        setVariantContData((prev) => ({
-          ...prev,
-          baseGuide: guide.slug,
-          disclaimers: guide.disclaimers,
-        }))
-      );
-    }
-  });
 
   const [objectiveLocalDraftId] = useState<string>(() => createLocalDraftId());
 
@@ -343,7 +342,7 @@ export default function ContributionFlow({
       return storedObjectives[0]?.data ?? createObjectiveContData();
     });
 
-  const skipTypeStep = !!editSlug || !!draftId;
+  const skipTypeStep = !!editSlug || !!draftId || !!baseGuide;
 
   const StepperInstance = useMemo(() => {
     if (!type) {
@@ -793,7 +792,7 @@ function Inner({
 
         requestAnimationFrame(() =>
           stepper.goTo(
-            step ?? (data.is_variant ? "variant-details" : "guide-info")
+            step ?? (data.is_variant ? "variant-info" : "guide-info")
           )
         );
       })

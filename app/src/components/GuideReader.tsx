@@ -1,4 +1,5 @@
-import { ShieldCheck } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, ShieldCheck } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import type { Guide } from "@bluelearn/schemas";
 import type { GuideType } from "@/types/guides";
@@ -24,6 +25,7 @@ type PropTypes = {
   guideType?: GuideType;
   showToc?: boolean;
   isOfficial?: boolean;
+  canWriteTake?: boolean;
   BlockWrapper?: ComponentType<GuideBlockProps>;
   contentNotice?: ReactNode;
   sidebar?: ReactNode;
@@ -35,13 +37,34 @@ export const GuideReader = ({
   guideType,
   showToc = false,
   isOfficial = false,
+  canWriteTake = false,
   BlockWrapper,
   contentNotice,
   sidebar,
   children,
 }: PropTypes) => {
   const content = contentNotice ?? (
-    <BlueMarkdown body={guide.body ?? ""} BlockWrapper={BlockWrapper} />
+    <>
+      <BlueMarkdown body={guide.body ?? ""} BlockWrapper={BlockWrapper} />
+      {canWriteTake && !isOfficial && (
+        <aside className="mt-group flex flex-wrap items-center justify-between gap-flow rounded-lg bg-muted p-flow">
+          <div className="space-y-lead">
+            <h2 className="type-heading">How did it click for you?</h2>
+            <p className="text-muted-foreground">
+              Share a different explanation alongside this guide.
+            </p>
+          </div>
+          <Link
+            to="/contribute"
+            search={{ contributionType: "variant", slug: guide.slug }}
+            className="btn-outline"
+          >
+            Teach this your way
+            <ArrowRight aria-hidden size="1em" />
+          </Link>
+        </aside>
+      )}
+    </>
   );
 
   return (

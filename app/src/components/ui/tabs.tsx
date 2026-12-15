@@ -66,8 +66,7 @@ function TabsTrigger({
         "inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium",
         "text-muted-foreground transition-colors",
         "hover:bg-badge hover:text-foreground",
-        "data-[state=active]:bg-primary",
-        "data-[state=active]:text-primary-foreground",
+        "data-[state=active]:text-foreground",
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         "disabled:pointer-events-none disabled:opacity-50",
         className

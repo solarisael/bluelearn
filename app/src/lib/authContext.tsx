@@ -207,13 +207,13 @@ export function useSuspensionStatus(): SuspensionStatus {
 }
 
 // Redirect already-authed users away from auth-only pages (login, register).
-export function useRedirectIfAuthed(to = "/") {
+export function useRedirectIfAuthed(href = "/", reloadDocument = false) {
   const { session, loading } = useAuth();
   const navigate = useNavigate();
   // getSession and onAuthStateChange both land a session with a fresh object.
   // This could cause the object to fire a second navigate that cancels the
   // first one's loader mid-flight and blanks the page.
   useEffect(() => {
-    if (!loading && session) navigate({ to });
-  }, [loading, Boolean(session), navigate, to]);
+    if (!loading && session) navigate({ href, reloadDocument });
+  }, [loading, Boolean(session), navigate, href, reloadDocument]);
 }

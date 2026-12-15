@@ -92,8 +92,8 @@ function RouteComponent() {
 
   if (canAuthor && !variant.is_official) {
     guideMenuItems.push({
-      label: "Create Variant",
-      to: `/contribute?contributionType=variant&step=variant-details&slug=${slug}`,
+      label: "Teach this your way",
+      to: `/contribute?contributionType=variant&slug=${encodeURIComponent(slug)}`,
       icon: <Plus className="h-4 w-4" />,
     });
   }
@@ -104,6 +104,7 @@ function RouteComponent() {
     <div data-demo="reader" className="min-w-0 bg-background">
       <ReadingBreadcrumbs crumbs={breadcrumbs} />
       <GuideReader
+        canWriteTake={canAuthor}
         sidebar={
           <GuideSidebar
             key={variant.id}

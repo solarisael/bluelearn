@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type {
   ContributionType,
   VariantContribution,
@@ -8,6 +9,7 @@ import type { listSubjects } from "@/lib/api/subjects";
 
 import { StepperActionHeader } from "@/components/contribute/StepperActionHeader";
 import { CustomTabs } from "@/components/Tabs";
+import { Input } from "@/components/ui/input";
 import { VariantDetails } from "@/components/contribute/steps/variant/VariantDetails";
 import { Content } from "@/components/contribute/steps/Content";
 
@@ -50,9 +52,26 @@ export const VariantInfo = ({
   isDirty,
   isSynced,
   hideBackBtn,
-  title = "Variant Info",
+  title = "Your explanation",
 }: PropTypes) => {
+  const { baseGuide } = variantContData;
+  const source = useMemo(
+    () => baseGuide && guides.find((guide) => guide.slug === baseGuide)?.title,
+    [baseGuide, guides]
+  );
+
   const tabs = [
+    {
+      id: "content",
+      label: "Write",
+      content: (
+        <Content
+          body={body}
+          onBodyChange={onBodyChange}
+          onUploadImage={onUploadImage}
+        />
+      ),
+    },
     {
       id: "details",
       label: "Details",
@@ -62,17 +81,6 @@ export const VariantInfo = ({
           onVariantChange={onVariantChange}
           subjects={subjects}
           guides={guides}
-        />
-      ),
-    },
-    {
-      id: "content",
-      label: "Content",
-      content: (
-        <Content
-          body={body}
-          onBodyChange={onBodyChange}
-          onUploadImage={onUploadImage}
         />
       ),
     },
@@ -91,7 +99,23 @@ export const VariantInfo = ({
         isSynced={isSynced}
       />
 
-      <div className="min-h-[calc(100vh-65px)] min-w-0 flex-1 pt-4 md:pl-5">
+      <div className="mx-auto w-full max-w-4xl min-w-0 flex-1 space-y-flow pt-flow">
+        {baseGuide && (
+          <p className="wrap-anywhere text-muted-foreground">
+            Another explanation of{" "}
+            <strong className="text-foreground">{source ?? baseGuide}</strong>
+          </p>
+        )}
+        <Input
+          id="title"
+          aria-label="Title"
+          required
+          maxLength={100}
+          placeholder="Give your explanation a title"
+          value={variantContData.title}
+          onChange={(event) => onVariantChange({ title: event.target.value })}
+          className="type-heading"
+        />
         <CustomTabs tabs={tabs} />
       </div>
     </Stepper.Content>

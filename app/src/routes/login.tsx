@@ -6,7 +6,8 @@ import { buildPageMeta } from "@/lib/seo";
 export const Route = createFileRoute("/login")({
   validateSearch: (
     search: Record<string, unknown>
-  ): { confirmAge?: boolean; welcome?: boolean } => ({
+  ): { confirmAge?: boolean; welcome?: boolean; teach?: string } => ({
+    teach: typeof search.teach === "string" ? search.teach : undefined,
     confirmAge:
       search.confirmAge === true || search.confirmAge === "true"
         ? true
@@ -24,10 +25,18 @@ export const Route = createFileRoute("/login")({
 });
 
 function RouteComponent() {
-  const { confirmAge, welcome } = Route.useSearch();
-  useRedirectIfAuthed(
-    confirmAge ? "/settings/account" : welcome ? "/welcome" : "/"
-  );
+  const { confirmAge, welcome, teach } = Route.useSearch();
+  const returnToGuide = teach && !confirmAge && !welcome;
+  const destination = returnToGuide
+    ? `/contribute?contributionType=variant&slug=${encodeURIComponent(teach)}`
+    : confirmAge
+      ? "/settings/account"
+      : welcome
+        ? "/welcome"
+        : "/";
+
+  // A fresh document keeps sign-in invalidation from cancelling the guide loader.
+  useRedirectIfAuthed(destination, Boolean(returnToGuide));
 
   return (
     <div className="flex min-h-[calc(100svh_-_65px)] flex-col justify-center py-6 md:py-10">
