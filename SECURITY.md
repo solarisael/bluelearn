@@ -6,4 +6,8 @@ Include the affected version, what happened, who could be affected and the short
 
 Use [local test accounts](api/README.md), not the hosted beta. Do not disrupt services, impersonate users or test a provider's infrastructure. Report provider defects to the provider.
 
-See the [public security policy](https://github.com/bluelearn-org/bluelearn/blob/main/SECURITY.md) for scope, response times, coordinated disclosure and protections for good-faith research.
+## What to expect
+
+Bluelearn’s [published security policy](https://github.com/bluelearn-org/bluelearn/blob/main/SECURITY.md#what-to-expect) sets a target of three business days for acknowledgement and ten business days for an initial assessment. The time to fix the problem depends on its severity and complexity.
+
+The project aims to publish the fix and advisory together. Include your name or handle if you want credit, or ask to remain anonymous. Read the [full policy](https://github.com/bluelearn-org/bluelearn/blob/main/SECURITY.md) for scope and the conditions for good-faith research.

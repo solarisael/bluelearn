@@ -6,7 +6,9 @@ Start with what went wrong for someone. “Tab skips every page number” gives 
 
 For this preview, search [issues on the fork](https://github.com/solarisael/bluelearn/issues) and confirm the target branch before opening a PR. Use [private reporting](SECURITY.md) for vulnerabilities.
 
-[Run the preview](README.md#run-the-preview). Work on a focused branch such as `fix/keyboard-pagination`. If the change affects who can see or publish work, [settle that decision](docs/project/governance.md) before implementing it.
+[Run the preview](README.md#run-the-preview). Work on a focused branch such as `fix/keyboard-pagination`. Target `solarisael/bluelearn:beta` for changes to this preview.
+
+For a new subsystem, API redesign or policy change, describe the proposal in an issue first. Explain who it affects and what they would be able to do differently. Check [which changes need public discussion](docs/project/governance.md#how-decisions-are-made).
 
 ## Check your change
 
@@ -27,4 +29,8 @@ Use a short title such as `fix(app): make pagination reachable by keyboard`. Sig
 
 Link the issue, explain the outcome and say what you checked. If AI helped, describe how. You must understand, test and rewrite drafts as needed, and make the commits yourself. Never share credentials or private user data with a tool.
 
-For public PRs, follow the [published review requirements](https://github.com/bluelearn-org/bluelearn/blob/main/CONTRIBUTING.md). A merge doesn't mean the change is live.
+## Contributing upstream
+
+If you plan to submit to `bluelearn-org/bluelearn`, wait for a maintainer to assign you the issue before opening a pull request. The [upstream review process](https://github.com/bluelearn-org/bluelearn/blob/main/CONTRIBUTING.md#review-process) requires passing CI and two approvals for changes to API middleware, the database schema, row-level security policies, CI workflows or authentication.
+
+For educational content, see [how to write and publish a guide](docs/project/writing-guidelines.md).

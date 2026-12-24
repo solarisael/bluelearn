@@ -6,6 +6,12 @@ Harassment, threats, exposing private information, impersonation, spam and sexua
 
 ## Reporting
 
-Email [conduct@bluelearn.org](mailto:conduct@bluelearn.org) privately. Include what happened, where and when, and relevant message links if safe. You do not need to confront the person or post evidence publicly. Project leads handle reports confidentially. Retaliation is prohibited.
+Email [conduct@bluelearn.org](mailto:conduct@bluelearn.org) privately. Include what happened, where and when, and relevant message links if safe. You do not need to confront the person or post evidence publicly.
 
-For moderation, appeals and staff responsibilities, see the [published Code of Conduct](https://github.com/bluelearn-org/bluelearn/blob/main/CODE_OF_CONDUCT.md). For a software vulnerability, use [security reporting](SECURITY.md).
+The [published reporting policy](https://github.com/bluelearn-org/bluelearn/blob/main/CODE_OF_CONDUCT.md#reporting) says project leads keep reports confidential and respond within seven days with next steps. It prohibits retaliation.
+
+## Community moderation and appeals
+
+On Discord, you can also message a moderator or use the designated reporting channel. Moderators can warn, mute or ban members. Serious violations can result in an immediate ban. To appeal after seven days, message staff privately or use the appeal form.
+
+See the [full Code of Conduct](https://github.com/bluelearn-org/bluelearn/blob/main/CODE_OF_CONDUCT.md) for staff responsibilities. For a software vulnerability, use [security reporting](SECURITY.md).

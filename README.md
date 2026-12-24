@@ -95,7 +95,7 @@ Open [Home](http://127.0.0.1:3045/), type **Godot** and press Enter. You should 
 
 - [Find your way around](docs/project/overview.md): explore the map, save a place and return to a path.
 - [Write a guide](docs/project/writing-guidelines.md): check a draft, publish an edition and understand verification.
-- [Who decides what?](docs/project/governance.md): propose a change or challenge a decision.
+- [Who decides what?](docs/project/governance.md): see who reviews code, who verifies guides and when a change needs public discussion.
 - [Code of conduct](CODE_OF_CONDUCT.md): work together and report misconduct.
 
 ---
@@ -172,7 +172,7 @@ or contribute to the preview.
 
 ## 🤝 Contributing
 
-Read **[CONTRIBUTING.md](CONTRIBUTING.md)** for the full guide. The preview’s [governance draft](docs/project/governance.md) does not change the [public project’s rules](https://github.com/bluelearn-org/bluelearn/blob/main/CONTRIBUTING.md).
+Read **[CONTRIBUTING.md](CONTRIBUTING.md)** for the preview workflow. For changes to project policy, see [how Bluelearn makes decisions](docs/project/governance.md#how-decisions-are-made).
 
 To contribute to this branch:
 
