@@ -4,7 +4,7 @@ This page summarizes [Bluelearn’s published governance policy](https://github.
 
 ## Who decides what?
 
-**Repository governance** covers the code, infrastructure and direction of the project. The published policy describes a founder-led phase in which the founder and invited maintainers make these decisions.
+**Repository governance** covers the code, infrastructure and direction of the project. Under the published policy, Bluelearn’s founder, Sebastian Rey, makes these decisions with the maintainers he invites.
 
 **Content governance** covers educational guides. Repository access does not let a maintainer overrule a verifier or moderator on content. Verifiers and moderators do not automatically get commit access.
 
