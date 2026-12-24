@@ -23,6 +23,8 @@
   <a href="https://bluelearn.org"><img alt="Homepage" src="https://img.shields.io/badge/site-bluelearn.org-005776?style=flat-square"/></a>
 </p>
 
+**[Try Bluelearn Next](next/README.md)** — Browse the Astro preview, explore the map, or read the [architecture notes](next/docs/architecture/overview.md). The preview runs from `next/`. The instructions below cover the original app.
+
 <p align="center">
   <a href="#-what-is-bluelearn"><b>What is it</b></a> ·
   <a href="#-watch-the-overview"><b>Overview</b></a> ·

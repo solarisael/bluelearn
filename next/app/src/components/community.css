@@ -1,0 +1,101 @@
+.community-page {
+  width: min(100%, 960px + 2 * var(--pad));
+  margin-inline: auto;
+  padding: var(--page-top) var(--pad) var(--section-gap);
+  overflow-wrap: anywhere;
+}
+.community-sheet {
+  width: min(100%, 720px);
+  margin-inline: auto;
+}
+.community-page.community-sheet {
+  width: min(100%, 720px + 2 * var(--pad));
+}
+.community-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.community-page > .community-row > :first-child,
+.community-sheet > .community-row > :first-child {
+  margin-right: auto;
+}
+.community-page > :not(:first-child),
+.community-publish [data-publication] > :not(:first-child),
+.community-history .community-row,
+.community-decision > :not(:first-child) {
+  margin-top: 16px;
+}
+.community-guide,
+.community-decision,
+.community-history {
+  border-top: 1px solid var(--line);
+  padding-block: 22px;
+}
+.community-guide .community-row,
+.community-guide p:not(:empty),
+.community-article [data-subjects] {
+  margin-top: 10px;
+  font-size: var(--item-size);
+}
+.community-guide h2 a:hover,
+.community-author[href]:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.community-article {
+  margin-block: var(--section-gap);
+}
+.community-article header {
+  margin-bottom: var(--section-gap);
+}
+.community-article [data-summary] {
+  margin-top: 20px;
+  font-size: var(--heading-size);
+}
+.community-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  margin-block: 20px 12px;
+  font-size: var(--item-size);
+  font-weight: 560;
+  color: var(--accent);
+}
+.community-author > :first-child {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--tint);
+}
+.community-history [aria-current],
+.community-page [aria-pressed="true"] {
+  font-weight: 650;
+  color: var(--accent);
+  border-color: currentColor;
+  background: var(--tint);
+}
+.community-decision label {
+  display: block;
+  margin-bottom: 16px;
+}
+.community-decision input {
+  width: 18px;
+  margin-inline-end: 8px;
+  height: 18px;
+  vertical-align: middle;
+  accent-color: var(--accent);
+}
+.community-decision ul {
+  padding-left: 20px;
+  font-size: var(--item-size);
+}
+.community-publish [data-published] {
+  display: inline-block;
+}

@@ -11,3 +11,5 @@ app/src/routeTree.gen.ts
 api/src/database.types.ts
 mockups
 *.md
+# The Astro preview uses its own formatter and plugins.
+next/

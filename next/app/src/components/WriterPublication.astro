@@ -1,0 +1,168 @@
+---
+import { ArrowLeft, Download, Eye, ListChecks } from "@lucide/astro";
+import Notice from "../primitives/Notice.astro";
+import WriterNotices from "./WriterNotices.astro";
+import WriterPreview from "./WriterPreview.astro";
+import PageHeading from "./PageHeading.astro";
+import WritingGuidelines from "./WritingGuidelines.astro";
+import ReviewTopics from "./ReviewTopics.astro";
+import DraftMap from "./DraftMap.astro";
+import CommunityArticle from "./CommunityArticle.astro";
+---
+
+<template id="check-template">
+  <div class="bpw bpw-review">
+    <header class="page-head bpw-actions">
+      <button class="btn plain bpw-back">
+        <ArrowLeft size={18} aria-hidden="true" />
+        Back to writing
+      </button>
+      <button
+        class="btn plain bpw-export"
+        aria-label="Export this guide as Markdown"
+        title="Download the guide and its images as Markdown (.md)"
+      >
+        <Download size={18} aria-hidden="true" />
+        <span>Export</span>
+      </button>
+      <button class="btn primary bpw-toggle">
+        <Eye size={18} aria-hidden="true" />
+        <ListChecks size={18} aria-hidden="true" />
+        <span>Preview</span>
+      </button>
+    </header>
+    <WriterNotices />
+    <div class="bpw-check">
+      <header class="bpw-review-title">
+        <PageHeading page="check">
+          <div class="eyebrow">Step 2 of 2 · Check your guide</div>
+          <h1></h1>
+        </PageHeading>
+        <p>
+          Review the suggestions below. Change or remove anything that doesn’t
+          fit.
+        </p>
+      </header>
+      <div class="bpw-review-columns">
+        <div class="bpw-review-main">
+          <section class="bpw-overview">
+            <label for="check-summary">Summary</label>
+            <span class="bpw-suggestion" hidden>
+              Suggested from your first paragraph
+            </span>
+            <textarea
+              id="check-summary"
+              class="bpw-summary"
+              rows="3"
+              placeholder="What will readers learn?"
+            ></textarea>
+          </section>
+          <ReviewTopics />
+          <DraftMap />
+        </div>
+        <aside class="bpw-review-side">
+          <section class="bpw-placement" hidden>
+            <h2>Path placement</h2>
+            <p class="bpw-reason"></p>
+            <Notice data-placement-warning tone="warning" />
+            <select aria-label="Path placement">
+              <option value="alone">Stand alone</option>
+              <option value="beside">Beside another guide</option>
+              <option value="between">Between two guides</option>
+            </select>
+            <label hidden>
+              <span>Beside</span>
+              <select></select>
+            </label>
+            <label hidden>
+              After yours<select></select>
+            </label>
+            <div class="bpw-plan" aria-live="polite">
+              <div></div>
+              <strong></strong>
+              <div></div>
+            </div>
+          </section>
+          <WritingGuidelines />
+          <section class="community-publish">
+            <h2>Community</h2>
+            <p class="bpw-private" data-device-only>
+              This draft stays on this device. To publish, save a copy to your
+              account and open that copy.
+            </p>
+            <div data-publication hidden>
+              <p>
+                Check what readers will see before you publish. Your draft stays
+                private.
+              </p>
+              <button type="button" class="btn primary" data-public-preview>
+                Preview for Community
+              </button>
+              <Notice data-preview-error tone="error" />
+              <a class="text-link" data-published hidden>
+                Read published edition
+              </a>
+            </div>
+            <p class="bpw-private">
+              A placement proposal does not change a public path.
+            </p>
+          </section>
+        </aside>
+      </div>
+    </div>
+    <WriterPreview />
+    <div class="community-sheet" data-disclosure hidden>
+      <header class="community-row">
+        <button class="btn plain" type="button" data-close-public>
+          <ArrowLeft size={18} aria-hidden="true" /> Back to Check
+        </button>
+        <strong>Public preview · Not published</strong>
+      </header>
+      <CommunityArticle />
+      <section class="community-decision">
+        <h2>What becomes public</h2>
+        <p>
+          Anyone can read this edition, including its byline, subjects and
+          references. It stays public even if you delete the draft or publish
+          another edition.
+        </p>
+        <p data-reference-count></p>
+        <ul data-references hidden></ul>
+        <p data-answer hidden>
+          This edition will also appear as a Community answer to{" "}
+          <a class="text-link"></a>.
+        </p>
+        <p class="muted">
+          No private notes, source details or map connections are included.
+          Verification and official placement are separate decisions.
+        </p>
+        <form data-confirm-public>
+          <label>
+            <input type="checkbox" required />I have permission to publish this
+            edition under the terms of service. It is suitable for all ages.
+          </label>
+          <button class="btn primary" type="submit" disabled>
+            Publish to Community
+          </button>
+          <button class="btn plain" type="button" data-close-public>
+            Keep private
+          </button>
+        </form>
+        <Notice data-publish-error tone="error" />
+      </section>
+    </div>
+  </div>
+</template>
+<template id="check-missing">
+  <div class="boot">
+    <PageHeading page="check">
+      <h1>Draft unavailable</h1>
+    </PageHeading>
+    <Notice tone="error">
+      Open a draft from this browser to review it.
+      <a slot="action" class="btn" href="/drafts/">
+        Open drafts
+      </a>
+    </Notice>
+  </div>
+</template>
